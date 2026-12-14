@@ -5,6 +5,7 @@ import {
   Bell,
   CheckCircle2,
   CreditCard,
+  FileSpreadsheet,
   Globe,
   Layers,
   MapPin,
@@ -24,6 +25,7 @@ import {
   ComputedLedgerRow,
 } from '@/lib/permissions';
 import { FeeFrequency, FeeLineItem } from '@/types/saas';
+import { FeeProfileImportModal } from './FeeProfileImportModal';
 
 export function StudentLedgerPanel() {
   const {
@@ -92,6 +94,7 @@ export function StudentLedgerPanel() {
 
   // Fee Profile Builder
   const [showProfileForm, setShowProfileForm] = useState(false);
+  const [showProfileImport, setShowProfileImport] = useState(false);
   const [profTitle, setProfTitle] = useState('');
   const [profSession, setProfSession] = useState('2026-2027');
   const [profType, setProfType] = useState<'new_admission' | 're_admission'>('new_admission');
@@ -415,14 +418,31 @@ export function StudentLedgerPanel() {
               </p>
             </div>
             {canAdd && (
-              <button
-                onClick={() => setShowProfileForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff9b24] px-4 py-2 text-xs font-bold text-white"
-              >
-                <Plus className="h-4 w-4" /> Add Fee Profile
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowProfileImport(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                >
+                  <FileSpreadsheet className="h-4 w-4" /> Import Excel
+                </button>
+                <button
+                  onClick={() => setShowProfileForm((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff9b24] px-4 py-2 text-xs font-bold text-white"
+                >
+                  <Plus className="h-4 w-4" /> Add Fee Profile
+                </button>
+              </div>
             )}
           </div>
+          {showProfileImport && (
+            <FeeProfileImportModal
+              onClose={() => setShowProfileImport(false)}
+              onSuccess={(m) => {
+                setShowProfileImport(false);
+                setBanner(m);
+              }}
+            />
+          )}
 
           {showProfileForm && (
             <form
