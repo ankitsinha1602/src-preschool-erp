@@ -11,7 +11,6 @@ import {
 
 export const ALL_MODULES: { key: AppModuleKey; label: string }[] = [
   { key: 'overview', label: 'Overview Dashboard' },
-  { key: 'schools', label: 'Schools (SaaS)' },
   { key: 'enquiries', label: 'Enquiries CRM' },
   { key: 'students', label: 'Admissions & Students' },
   { key: 'attendance', label: 'Attendance & Pickup' },
