@@ -1,0 +1,1678 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model (Multi-Tenant Play School & Daycare SaaS)
+    // ===============================================================
+    //
+    // Collection: schools/{schoolId}
+    // Document ID: schoolId
+    // Fields:
+    //   - id: string (required, == schoolId, 1..128, immutable)
+    //   - name: string (required, 1..120)
+    //   - tagline: string (required, 0..200)
+    //   - address: string (required, 1..300)
+    //   - phone: string (required, 5..30)
+    //   - plan: string (required, 'starter' | 'growth' | 'enterprise', super_admin only)
+    //   - status: string (required, 'active' | 'trial' | 'suspended', super_admin only)
+    //   - currency: string (required, 'INR', super_admin only)
+    //   - customDomain: string (optional, 0..150)
+    //   - websiteConfig: map (optional, heroTitle, heroSubtitle, aboutText, timings, programs list <= 20, accentColor, published bool, principalName, principalNote, highlights list <= 20, whatsapp, contactEmail, mapsUrl, testimonials list <= 10, galleryUrls list <= 12)
+    //   - paymentConfig: map (optional, razorpayEnabled bool, razorpayKeyId optional string 0..100)
+    //   - receiptConfig: map (optional, <= 30 entries)
+    //   - activeSession: string (optional, 0..32)
+    //   - createdAt: string (1..64) | timestamp (required, immutable)
+    //
+    // Collection: schools/{schoolId}/users/{uid}
+    // Document ID: uid (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required, == uid, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - role: string (required, 'super_admin' | 'school_admin' | 'teacher' | 'accountant' | 'receptionist' | 'gatekeeper' | 'parent', admin-managed)
+    //   - name: string (required, 1..100)
+    //   - email: string (required, valid email, <= 150)
+    //   - phone: string (optional, 5..30)
+    //   - assignedBatchIds: list (optional, <= 50, admin-managed)
+    //   - linkedStudentIds: list (optional, <= 50, admin-managed)
+    //   - baseSalary: number (optional, >= 0, <= 10000000, admin-managed)
+    //   - customRoleId: string (optional, 1..128)
+    //   - subject: string (optional, 0..100)
+    //
+    // Collection: schools/{schoolId}/batches/{batchId}
+    // Document ID: batchId
+    // Fields:
+    //   - id: string (required, == batchId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - name: string (required, 1..100)
+    //   - ageGroup: string (required, 1..60)
+    //   - teacherName: string (required, 1..100)
+    //   - capacity: number (required, > 0, <= 500)
+    //   - room: string (optional, 0..100)
+    //   - timings: string (optional, 0..100)
+    //
+    // Collection: schools/{schoolId}/enquiries/{enquiryId}
+    // Document ID: enquiryId
+    // Fields:
+    //   - id: string (required, == enquiryId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - childName: string (required, 1..100)
+    //   - childAge: string (required, 1..30)
+    //   - childDob: string (optional, 0..32)
+    //   - childGender: string (optional, 'boy' | 'girl' | 'other')
+    //   - parentName: string (required, 1..100)
+    //   - phone: string (required, 5..30)
+    //   - email: string (optional, valid email or empty, <= 150)
+    //   - locality: string (optional, 0..150)
+    //   - preferredBatch: string (required, 1..100)
+    //   - source: string (required, 1..60)
+    //   - stage: string (required, 'new' | 'visited' | 'follow_up' | 'enrolled' | 'closed')
+    //   - priority: string (optional, 'hot' | 'warm' | 'cold')
+    //   - transportNeeded: bool (optional)
+    //   - daycareNeeded: bool (optional)
+    //   - followUpDate: string (required, 1..32)
+    //   - notes: string (required, 0..2000)
+    //   - createdAt: string (1..64) | timestamp (required, immutable)
+    //
+    // Collection: schools/{schoolId}/students/{studentId}
+    // Document ID: studentId
+    // Fields:
+    //   - id: string (required, == studentId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - admissionNo: string (optional, 0..64)
+    //   - name: string (required, 1..100)
+    //   - dob: string (required, 4..32)
+    //   - gender: string (required, 'boy' | 'girl' | 'other')
+    //   - bloodGroup: string (optional, 0..16)
+    //   - batchId: string (required, 1..128)
+    //   - parentName: string (required, 1..100)
+    //   - parentPhone: string (required, 5..30)
+    //   - parentEmail: string (optional, valid email or empty, <= 150)
+    //   - parentUid: string (optional, 1..128)
+    //   - parentIds: list (optional, <= 10)
+    //   - address: string (optional, 0..300)
+    //   - emergencyContact: string (optional, 0..100)
+    //   - transportOpted: bool (optional)
+    //   - daycareOpted: bool (optional)
+    //   - feePlanId: string (optional, 0..128)
+    //   - authorizedPickups: list (required, <= 10)
+    //   - medicalNotes: string (optional, 0..2000)
+    //   - photoUrl: string (optional, 0..50000)
+    //   - motherName: string (optional, 0..100)
+    //   - motherMobile: string (optional, 0..30)
+    //   - fatherName: string (optional, 0..100)
+    //   - fatherMobile: string (optional, 0..30)
+    //   - nationality: string (optional, 0..64)
+    //   - aadhaarNo: string (optional, 0..32)
+    //   - apaarId: string (optional, 0..64)
+    //   - allergies: string (optional, 0..500)
+    //   - vaccinationStatus: string (optional, 0..64)
+    //   - previousSchool: string (optional, 0..150)
+    //   - documentUrls: list (optional, <= 10)
+    //   - session: string (optional, 0..32)
+    //   - status: string (required, 'active' | 'inactive' | 'alumni')
+    //   - enrolledAt: string (1..64) | timestamp (required, immutable)
+    //
+    // Collection: schools/{schoolId}/attendance/{attId}
+    // Document ID: attId (e.g. YYYY-MM-DD_batchId)
+    // Fields:
+    //   - id: string (required, == attId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - date: string (required, 4..32, immutable)
+    //   - batchId: string (required, 1..128, immutable)
+    //   - records: map (required, <= 200 entries)
+    //
+    // Collection: schools/{schoolId}/dailyLogs/{logId}
+    // Document ID: logId
+    // Fields:
+    //   - id: string (required, == logId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - studentId: string (required, 1..128, immutable)
+    //   - studentName: string (required, 1..100)
+    //   - batchId: string (required, 1..128)
+    //   - parentUid: string (optional, 1..128)
+    //   - date: string (required, 4..32)
+    //   - meals: string (required, 0..500)
+    //   - napTime: string (required, 0..100)
+    //   - mood: string (required, 'happy' | 'calm' | 'energetic' | 'sleepy' | 'fussy')
+    //   - activities: string (required, 0..1000)
+    //   - notes: string (required, 0..2000)
+    //   - photoUrls: list (required, <= 10)
+    //   - createdBy: string (required, 1..128, immutable)
+    //   - createdAt: string (1..64) | timestamp (required, immutable)
+    //
+    // Collection: schools/{schoolId}/feePlans/{planId}
+    // Document ID: planId
+    // Fields:
+    //   - id: string (required, == planId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - title: string (required, 1..120)
+    //   - amount: number (required, >= 0, <= 10000000)
+    //   - frequency: string (required, 'monthly' | 'quarterly' | 'annual' | 'one_time')
+    //   - batchId: string (optional, 1..128)
+    //   - session: string (optional, 0..32)
+    //   - category: string (optional, 0..32)
+    //   - description: string (optional, 0..500)
+    //   - isDefault: bool (optional)
+    //   - profileType: string (optional, 'new_admission' | 're_admission')
+    //   - items: list (optional, <= 20 of { label, amount } maps)
+    //
+    // Collection: schools/{schoolId}/invoices/{invoiceId}
+    // Document ID: invoiceId
+    // Fields:
+    //   - id: string (required, == invoiceId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - studentId: string (required, 1..128, immutable)
+    //   - studentName: string (required, 1..100)
+    //   - batchName: string (required, 1..100)
+    //   - planTitle: string (required, 1..120)
+    //   - parentUid: string (optional, 1..128)
+    //   - amount: number (required, >= 0, <= 10000000)
+    //   - paidAmount: number (optional, >= 0, <= 10000000)
+    //   - payments: list (optional, <= 50)
+    //   - items: list (optional, <= 20 of { label, amount } maps)
+    //   - dueDate: string (required, 4..32)
+    //   - status: string (required, 'pending' | 'partial' | 'paid' | 'overdue')
+    //   - paidAt: string (1..64) | timestamp (optional)
+    //   - paymentMode: string (optional, 'UPI' | 'Cash' | 'Card' | 'Bank Transfer' | 'Razorpay')
+    //   - receiptNo: string (optional, 1..64)
+    //   - paymentRef: string (optional, 0..128)
+    //
+    // Collection: schools/{schoolId}/notices/{noticeId}
+    // Document ID: noticeId
+    // Fields:
+    //   - id: string (required, == noticeId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - title: string (required, 1..150)
+    //   - body: string (required, 1..5000)
+    //   - target: string (required, 1..128)
+    //   - targetLabel: string (required, 1..120)
+    //   - priority: string (required, 'normal' | 'important')
+    //   - createdAt: string (1..64) | timestamp (required, immutable)
+    //   - createdBy: string (required, 1..128, immutable)
+    //
+    // Collection: schools/{schoolId}/milestones/{milestoneId}
+    // Document ID: milestoneId
+    // Fields:
+    //   - id: string (required, == milestoneId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - studentId: string (required, 1..128, immutable)
+    //   - studentName: string (required, 1..100)
+    //   - batchName: string (required, 1..100)
+    //   - term: string (required, 'Term 1' | 'Term 2' | 'Term 3')
+    //   - motorSkills: string (required, 'Emerging' | 'Developing' | 'Proficient')
+    //   - languageSkills: string (required, 'Emerging' | 'Developing' | 'Proficient')
+    //   - socialSkills: string (required, 'Emerging' | 'Developing' | 'Proficient')
+    //   - numeracySkills: string (required, 'Emerging' | 'Developing' | 'Proficient')
+    //   - teacherRemarks: string (required, 0..2000)
+    //   - updatedAt: string (1..64) | timestamp (required)
+    //   - updatedBy: string (required, 1..128)
+    //   - parentUid: string (optional, 1..128)
+    //
+    // Collection: schools/{schoolId}/leaveRequests/{reqId}
+    // Document ID: reqId
+    // Fields:
+    //   - id: string (required, == reqId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - studentId: string (required, 1..128, immutable)
+    //   - studentName: string (required, 1..100)
+    //   - parentName: string (required, 1..100)
+    //   - date: string (required, 4..32)
+    //   - fromDate: string (optional, 4..32)
+    //   - toDate: string (optional, 4..32)
+    //   - totalDays: number (optional, 0..366)
+    //   - type: string (required, 'leave' | 'medicine')
+    //   - notes: string (required, 0..1000)
+    //   - status: string (required, 'pending' | 'acknowledged')
+    //   - createdAt: string (1..64) | timestamp (required, immutable)
+    //   - parentUid: string (optional, 1..128)
+    //
+    // Collection: schools/{schoolId}/pickupPasses/{passId}
+    // Document ID: passId
+    // Fields:
+    //   - id: string (required, == passId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - studentId: string (required, 1..128, immutable)
+    //   - studentName: string (required, 1..100)
+    //   - pin: string (required, 4..8)
+    //   - authorizedPerson: string (required, 1..100)
+    //   - validDate: string (required, 4..32)
+    //   - used: bool (required)
+    //   - createdAt: string (1..64) | timestamp (required, immutable)
+    //   - parentUid: string (optional, 1..128)
+    //
+    // Collection: schools/{schoolId}/messages/{msgId}
+    // Document ID: msgId
+    // Fields:
+    //   - id: string (required, == msgId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - studentId: string (required, 1..128, immutable)
+    //   - studentName: string (required, 1..100)
+    //   - senderUid: string (required, 1..128, immutable)
+    //   - senderName: string (required, 1..100)
+    //   - senderRole: string (required, 'super_admin' | 'school_admin' | 'teacher' | 'parent', immutable)
+    //   - body: string (required, 1..2000)
+    //   - channelType: string (optional, 'class_broadcast' | 'subject_teacher' | 'office_helpdesk')
+    //   - channelId: string (optional, 0..128)
+    //   - channelTitle: string (optional, 0..150)
+    //   - batchId: string (optional, 0..128)
+    //   - subject: string (optional, 0..100)
+    //   - createdAt: string (1..64) | timestamp (required, immutable)
+    //   - parentUid: string (optional, 1..128)
+    //
+    // Collection: schools/{schoolId}/events/{eventId}
+    // Document ID: eventId
+    // Fields:
+    //   - id: string (required, == eventId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - title: string (required, 1..150)
+    //   - date: string (required, 4..32)
+    //   - endDate: string (optional, 0..32)
+    //   - time: string (optional, 0..64)
+    //   - type: string (required, 'celebration' | 'holiday' | 'ptm' | 'activity' | 'exam')
+    //   - targetBatch: string (optional, 0..100)
+    //   - venueOrDressCode: string (optional, 0..200)
+    //   - subject: string (optional, 0..100)
+    //   - syllabus: string (optional, 0..1000)
+    //   - description: string (required, 0..2000)
+    //
+    // Collection: schools/{schoolId}/expenses/{expenseId}
+    // Document ID: expenseId
+    // Fields:
+    //   - id: string (required, == expenseId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - title: string (required, 1..150)
+    //   - category: string (required, 'Rent' | 'Salaries' | 'Supplies' | 'Utilities' | 'Events' | 'Other')
+    //   - amount: number (required, >= 0, <= 10000000)
+    //   - date: string (required, 4..32)
+    //   - notes: string (optional, 0..1000)
+    //
+    // Collection: schools/{schoolId}/staffAttendance/{attId}
+    // Document ID: attId (e.g. YYYY-MM-DD)
+    // Fields:
+    //   - id: string (required, == attId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - date: string (required, 4..32, immutable)
+    //   - records: map (required, <= 200 entries)
+    //
+    // Collection: schools/{schoolId}/staffPayroll/{payId}
+    // Document ID: payId
+    // Fields:
+    //   - id: string (required, == payId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - uid: string (required, 1..128, immutable)
+    //   - staffName: string (required, 1..100)
+    //   - month: string (required, 4..16)
+    //   - baseSalary: number (required, >= 0, <= 10000000)
+    //   - deductions: number (required, >= 0, <= 10000000)
+    //   - netSalary: number (required, >= 0, <= 10000000)
+    //   - status: string (required, 'pending' | 'paid')
+    //   - paidAt: string (1..64) | timestamp (optional)
+    //
+    // Collection: schools/{schoolId}/certificates/{certId}
+    // Document ID: certId
+    // Fields:
+    //   - id: string (required, == certId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - studentId: string (required, 1..128, immutable)
+    //   - studentName: string (required, 1..100)
+    //   - admissionNo: string (required, 0..64)
+    //   - batchName: string (required, 1..100)
+    //   - parentName: string (required, 1..100)
+    //   - dob: string (required, 4..32)
+    //   - type: string (required, 'graduation' | 'transfer' | 'bonafide')
+    //   - certificateNo: string (required, 1..64, immutable)
+    //   - academicYear: string (required, 1..32)
+    //   - issueDate: string (1..64) | timestamp (required)
+    //   - remarks: string (required, 0..1000)
+    //   - issuedBy: string (required, 1..128)
+    //   - parentUid: string (optional, 1..128)
+    //
+    // Collection: schools/{schoolId}/roles/{roleId}
+    // Document ID: roleId
+    // Fields:
+    //   - id: string (required, == roleId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - name: string (required, 1..80)
+    //   - description: string (optional, 0..500)
+    //   - isSystem: bool (optional)
+    //   - permissions: map (required, <= 30 module entries)
+    //
+    // Collection: schools/{schoolId}/studentLedger/{ledgerId}
+    // Document ID: ledgerId
+    // Fields:
+    //   - id: string (required, == ledgerId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - studentId: string (required, 1..128, immutable)
+    //   - studentName: string (required, 1..100)
+    //   - batchName: string (required, 1..100)
+    //   - session: string (required, 1..32)
+    //   - monthKey: string (required, 4..16)
+    //   - monthLabel: string (required, 3..32)
+    //   - dueDate: string (required, 4..32)
+    //   - admissionFee, transportFee, daycareFee, monthlyFee, otherFee, lateFee, discount, paidAmount: number (required, 0..10000000)
+    //   - extraItems: list (optional, <= 50)
+    //   - payments: list (optional, <= 50)
+    //   - status: string (required, 'pending' | 'partial' | 'paid' | 'overdue')
+    //   - receiptNo: string (optional, 1..64)
+    //   - paidAt: string (1..64) | timestamp (optional)
+    //   - paymentMode: string (optional, 'UPI' | 'Cash' | 'Card' | 'Bank Transfer' | 'Razorpay')
+    //
+    // Collection: schools/{schoolId}/visitors/{visitorId}
+    // Document ID: visitorId
+    // Fields:
+    //   - id: string (required, == visitorId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - phone: string (required, 5..30)
+    //   - visitorName: string (required, 1..100)
+    //   - visitorType: string (required, 'Parent / Guardian' | 'Vendor' | 'Guest' | 'Maintenance' | 'Official')
+    //   - accompanyingCount: number (required, 0..50)
+    //   - addressOrCompany: string (optional, 0..300)
+    //   - email: string (optional, valid email or empty, <= 150)
+    //   - photoUrl: string (optional, 0..50000)
+    //   - idProofType: string (required, 'Aadhaar Card' | 'Driving License' | 'PAN Card' | 'Voter ID' | 'Other')
+    //   - idProofNumber: string (optional, 0..64)
+    //   - idDocUrl: string (optional, 0..50000)
+    //   - meetTargetType: string (required, 'staff' | 'student' | 'office')
+    //   - meetTargetId: string (optional, 0..128)
+    //   - meetTargetName: string (required, 1..120)
+    //   - purpose: string (required, 1..500)
+    //   - gateName: string (required, 1..100)
+    //   - vehicleType: string (required, 'No Vehicle (Walk-in)' | 'Two-Wheeler' | 'Car / Four-Wheeler' | 'Commercial')
+    //   - vehicleNumber: string (optional, 0..32)
+    //   - belongings: string (optional, 0..500)
+    //   - guardRemarks: string (optional, 0..1000)
+    //   - date: string (required, 4..32)
+    //   - checkInTime: string (required, 1..64)
+    //   - checkOutTime: string (optional, 0..64)
+    //   - status: string (required, 'inside' | 'checked_out')
+    //
+    // Collection: schools/{schoolId}/gallery/{itemId}
+    // Document ID: itemId
+    // Fields:
+    //   - id: string (required, == itemId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - title: string (required, 1..150)
+    //   - caption: string (optional, 0..1000)
+    //   - category: string (required, 'activity' | 'art' | 'celebration' | 'sports' | 'classroom')
+    //   - imageUrl: string (required, 1..100000)
+    //   - targetType: string (required, 'all' | 'batch' | 'student')
+    //   - batchId: string (optional, 0..128)
+    //   - batchName: string (optional, 0..100)
+    //   - studentId: string (optional, 0..128)
+    //   - studentName: string (optional, 0..100)
+    //   - createdAt: string (1..64) | timestamp (required, immutable)
+    //   - createdBy: string (required, 1..128, immutable)
+    //
+    // Collection: schools/{schoolId}/inventory/{itemId}
+    // Document ID: itemId
+    // Fields:
+    //   - id: string (required, == itemId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - name: string (required, 1..150)
+    //   - category: string (required, 'Uniform' | 'Accessories' | 'Books & Kit' | 'Other')
+    //   - unitPrice: number (required, 0..10000000)
+    //   - stockQty: number (required, 0..1000000)
+    //   - lowStockAt: number (required, 0..1000000)
+    //
+    // Collection: schools/{schoolId}/inventoryIssues/{issueId}
+    // Document ID: issueId
+    // Fields:
+    //   - id: string (required, == issueId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - itemId: string (required, 1..128, immutable)
+    //   - itemName: string (required, 1..150)
+    //   - quantity: number (required, > 0, <= 10000)
+    //   - totalAmount: number (required, 0..10000000)
+    //   - studentId: string (required, 1..128, immutable)
+    //   - studentName: string (required, 1..100)
+    //   - monthKey: string (required, 4..16)
+    //   - addedToLedger: bool (required)
+    //   - issuedAt: string (1..64) | timestamp (required, immutable)
+    //   - issuedBy: string (required, 1..128, immutable)
+    //
+    // Collection: schools/{schoolId}/notifications/{notifId}
+    // Document ID: notifId
+    // Fields:
+    //   - id: string (required, == notifId, 1..128, immutable)
+    //   - schoolId: string (required, == schoolId, 1..128, immutable)
+    //   - title: string (required, 1..150)
+    //   - body: string (required, 1..1000)
+    //   - category: string (required, 'attendance' | 'pickup' | 'fee' | 'diary' | 'gallery' | 'notice' | 'chat' | 'calendar' | 'report')
+    //   - targetRole: string (optional, 1..64)
+    //   - targetUid: string (optional, 1..128)
+    //   - studentId: string (optional, 1..128)
+    //   - readBy: list (required, <= 500)
+    //   - createdAt: string (1..64) | timestamp (required, immutable)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Core Authentication & Validation Helpers
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             isValidString(request.resource.data[field], minLen, maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 150 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalEmail(field) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] == "" ||
+             isValidEmail(request.resource.data[field]);
+    }
+
+    function isValidDateOrTimestamp(val) {
+      return (val is string && val.size() >= 1 && val.size() <= 64) ||
+             (val is timestamp);
+    }
+
+    function isValidOptionalDateOrTimestamp(field) {
+      return !(field in request.resource.data) ||
+             isValidDateOrTimestamp(request.resource.data[field]);
+    }
+
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    function isValidOptionalList(field, maxSize) {
+      return !(field in request.resource.data) ||
+             isValidList(request.resource.data[field], maxSize);
+    }
+
+    // ===============================================================
+    // Multi-Tenant RBAC Helpers
+    // ===============================================================
+
+    // Super admin must come strictly from trusted Auth custom claims
+    function isSuperAdmin() {
+      return isAuthenticated() &&
+             ('role' in request.auth.token) &&
+             request.auth.token.role == 'super_admin';
+    }
+
+    function schoolExists(schoolId) {
+      return existsAfter(/databases/$(database)/documents/schools/$(schoolId));
+    }
+
+    function userDocPath(schoolId) {
+      return /databases/$(database)/documents/schools/$(schoolId)/users/$(request.auth.uid);
+    }
+
+    function hasUserDoc(schoolId) {
+      return isAuthenticated() && exists(userDocPath(schoolId));
+    }
+
+    function getUserDoc(schoolId) {
+      return get(userDocPath(schoolId)).data;
+    }
+
+    // Check role via custom claims OR fallback to schools/{schoolId}/users/{uid}
+    // Enforces strict tenant isolation (schoolId must match).
+    function hasAnyRoleInSchool(schoolId, roles) {
+      return isAuthenticated() && (
+        (('role' in request.auth.token) &&
+         ('schoolId' in request.auth.token) &&
+         request.auth.token.schoolId == schoolId &&
+         request.auth.token.role in roles) ||
+        (!('role' in request.auth.token) &&
+         (!('schoolId' in request.auth.token) || request.auth.token.schoolId == schoolId) &&
+         hasUserDoc(schoolId) &&
+         getUserDoc(schoolId).schoolId == schoolId &&
+         getUserDoc(schoolId).role in roles)
+      );
+    }
+
+    function hasRoleInSchool(schoolId, role) {
+      return hasAnyRoleInSchool(schoolId, [role]);
+    }
+
+    function isStaff(schoolId) {
+      return hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher', 'accountant', 'receptionist']);
+    }
+
+    function isAnySchoolUser(schoolId) {
+      return hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher', 'accountant', 'receptionist', 'gatekeeper', 'parent']);
+    }
+
+    function userLinkedStudents(schoolId) {
+      return hasUserDoc(schoolId) &&
+             'linkedStudentIds' in getUserDoc(schoolId) &&
+             getUserDoc(schoolId).linkedStudentIds is list
+               ? getUserDoc(schoolId).linkedStudentIds
+               : [];
+    }
+
+    // Check if parent is linked to the target student/document
+    function isLinkedParent(schoolId, data) {
+      return hasRoleInSchool(schoolId, 'parent') && (
+        ('parentUid' in data && data.parentUid == request.auth.uid) ||
+        ('studentId' in data && data.studentId in userLinkedStudents(schoolId))
+      );
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidWebsiteConfig(config) {
+      return config is map &&
+             config.keys().hasAll(['heroTitle', 'heroSubtitle', 'aboutText', 'timings', 'programs', 'accentColor', 'published']) &&
+             config.keys().hasOnly([
+               'heroTitle', 'heroSubtitle', 'aboutText', 'timings', 'programs', 'accentColor', 'published',
+               'principalName', 'principalNote', 'highlights', 'whatsapp', 'contactEmail', 'mapsUrl', 'testimonials', 'galleryUrls'
+             ]) &&
+             isValidString(config.heroTitle, 0, 200) &&
+             isValidString(config.heroSubtitle, 0, 400) &&
+             isValidString(config.aboutText, 0, 3000) &&
+             isValidString(config.timings, 0, 200) &&
+             isValidList(config.programs, 20) &&
+             config.accentColor in ['amber', 'emerald', 'indigo', 'rose'] &&
+             config.published is bool &&
+             (!('principalName' in config) || isValidString(config.principalName, 0, 120)) &&
+             (!('principalNote' in config) || isValidString(config.principalNote, 0, 2000)) &&
+             (!('highlights' in config) || isValidList(config.highlights, 20)) &&
+             (!('whatsapp' in config) || isValidString(config.whatsapp, 0, 30)) &&
+             (!('contactEmail' in config) || config.contactEmail == "" || isValidEmail(config.contactEmail)) &&
+             (!('mapsUrl' in config) || config.mapsUrl == "" || (isValidString(config.mapsUrl, 1, 1000) && (config.mapsUrl.matches("^https://.*") || config.mapsUrl.matches("^http://.*")))) &&
+             (!('testimonials' in config) || isValidList(config.testimonials, 10)) &&
+             (!('galleryUrls' in config) || isValidList(config.galleryUrls, 12));
+    }
+
+    function isValidPaymentConfig(config) {
+      return config is map &&
+             config.keys().hasAll(['razorpayEnabled']) &&
+             config.keys().hasOnly(['razorpayEnabled', 'razorpayKeyId']) &&
+             config.razorpayEnabled is bool &&
+             (!('razorpayKeyId' in config) || isValidString(config.razorpayKeyId, 0, 100));
+    }
+
+    function isValidSchool(data, schoolId) {
+      return hasRequiredFields(['id', 'name', 'tagline', 'address', 'phone', 'plan', 'status', 'currency', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'name', 'tagline', 'address', 'phone', 'plan', 'status', 'currency', 'customDomain', 'websiteConfig', 'paymentConfig', 'receiptConfig', 'activeSession', 'createdAt']) &&
+             isValidString(data.id, 1, 128) && data.id == schoolId &&
+             isValidString(data.name, 1, 120) &&
+             isValidString(data.tagline, 0, 200) &&
+             isValidString(data.address, 1, 300) &&
+             isValidString(data.phone, 5, 30) &&
+             data.plan in ['starter', 'growth', 'enterprise'] &&
+             data.status in ['active', 'trial', 'suspended'] &&
+             data.currency == 'INR' &&
+             isValidOptionalString('customDomain', 0, 150) &&
+             isValidOptionalString('activeSession', 0, 32) &&
+             (!('websiteConfig' in data) || isValidWebsiteConfig(data.websiteConfig)) &&
+             (!('paymentConfig' in data) || isValidPaymentConfig(data.paymentConfig)) &&
+             (!('receiptConfig' in data) || (data.receiptConfig is map && data.receiptConfig.size() <= 30)) &&
+             isValidDateOrTimestamp(data.createdAt);
+    }
+
+    function isValidUser(data, schoolId, uid) {
+      return hasRequiredFields(['uid', 'schoolId', 'role', 'name', 'email']) &&
+             hasOnlyAllowedFields(['uid', 'schoolId', 'role', 'name', 'email', 'phone', 'assignedBatchIds', 'linkedStudentIds', 'baseSalary', 'customRoleId', 'subject']) &&
+             isValidString(data.uid, 1, 128) && data.uid == uid &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             data.role in ['super_admin', 'school_admin', 'teacher', 'accountant', 'receptionist', 'gatekeeper', 'parent'] &&
+             isValidString(data.name, 1, 100) &&
+             isValidEmail(data.email) &&
+             isValidOptionalString('phone', 5, 30) &&
+             isValidOptionalList('assignedBatchIds', 50) &&
+             isValidOptionalList('linkedStudentIds', 50) &&
+             (!('baseSalary' in data) || (data.baseSalary is number && data.baseSalary >= 0 && data.baseSalary <= 10000000)) &&
+             isValidOptionalString('customRoleId', 1, 128) &&
+             isValidOptionalString('subject', 0, 100);
+    }
+
+    function isValidBatch(data, schoolId, batchId) {
+      return hasRequiredFields(['id', 'schoolId', 'name', 'ageGroup', 'teacherName', 'capacity']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'name', 'ageGroup', 'teacherName', 'capacity', 'room', 'timings']) &&
+             isValidString(data.id, 1, 128) && data.id == batchId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.name, 1, 100) &&
+             isValidString(data.ageGroup, 1, 60) &&
+             isValidString(data.teacherName, 1, 100) &&
+             data.capacity is number && data.capacity > 0 && data.capacity <= 500 &&
+             isValidOptionalString('room', 0, 100) &&
+             isValidOptionalString('timings', 0, 100);
+    }
+
+    function isValidEnquiry(data, schoolId, enquiryId) {
+      return hasRequiredFields(['id', 'schoolId', 'childName', 'childAge', 'parentName', 'phone', 'preferredBatch', 'source', 'stage', 'followUpDate', 'notes', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'childName', 'childAge', 'childDob', 'childGender', 'parentName', 'phone', 'email', 'locality', 'preferredBatch', 'source', 'stage', 'priority', 'transportNeeded', 'daycareNeeded', 'followUpDate', 'notes', 'createdAt']) &&
+             isValidString(data.id, 1, 128) && data.id == enquiryId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.childName, 1, 100) &&
+             isValidString(data.childAge, 1, 30) &&
+             isValidOptionalString('childDob', 0, 32) &&
+             (!('childGender' in data) || data.childGender in ['boy', 'girl', 'other']) &&
+             isValidString(data.parentName, 1, 100) &&
+             isValidString(data.phone, 5, 30) &&
+             isValidOptionalEmail('email') &&
+             isValidOptionalString('locality', 0, 150) &&
+             isValidString(data.preferredBatch, 1, 100) &&
+             isValidString(data.source, 1, 60) &&
+             data.stage in ['new', 'visited', 'follow_up', 'enrolled', 'closed'] &&
+             (!('priority' in data) || data.priority in ['hot', 'warm', 'cold']) &&
+             (!('transportNeeded' in data) || data.transportNeeded is bool) &&
+             (!('daycareNeeded' in data) || data.daycareNeeded is bool) &&
+             isValidString(data.followUpDate, 1, 32) &&
+             isValidString(data.notes, 0, 2000) &&
+             isValidDateOrTimestamp(data.createdAt);
+    }
+
+    function isValidStudent(data, schoolId, studentId) {
+      return hasRequiredFields(['id', 'schoolId', 'name', 'dob', 'gender', 'batchId', 'parentName', 'parentPhone', 'authorizedPickups', 'status', 'enrolledAt']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'admissionNo', 'name', 'dob', 'gender', 'bloodGroup', 'batchId', 'parentName', 'parentPhone', 'parentEmail', 'parentUid', 'parentIds', 'address', 'emergencyContact', 'transportOpted', 'daycareOpted', 'feePlanId', 'authorizedPickups', 'medicalNotes', 'photoUrl', 'motherName', 'motherMobile', 'fatherName', 'fatherMobile', 'nationality', 'aadhaarNo', 'apaarId', 'allergies', 'vaccinationStatus', 'previousSchool', 'documentUrls', 'session', 'status', 'enrolledAt']) &&
+             isValidString(data.id, 1, 128) && data.id == studentId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidOptionalString('admissionNo', 0, 64) &&
+             isValidString(data.name, 1, 100) &&
+             isValidString(data.dob, 4, 32) &&
+             data.gender in ['boy', 'girl', 'other'] &&
+             isValidOptionalString('bloodGroup', 0, 16) &&
+             isValidString(data.batchId, 1, 128) &&
+             isValidString(data.parentName, 1, 100) &&
+             isValidString(data.parentPhone, 5, 30) &&
+             isValidOptionalEmail('parentEmail') &&
+             isValidOptionalString('parentUid', 1, 128) &&
+             isValidOptionalList('parentIds', 10) &&
+             isValidOptionalString('address', 0, 300) &&
+             isValidOptionalString('emergencyContact', 0, 100) &&
+             (!('transportOpted' in data) || data.transportOpted is bool) &&
+             (!('daycareOpted' in data) || data.daycareOpted is bool) &&
+             isValidOptionalString('feePlanId', 0, 128) &&
+             isValidList(data.authorizedPickups, 10) &&
+             isValidOptionalString('medicalNotes', 0, 2000) &&
+             isValidOptionalString('photoUrl', 0, 50000) &&
+             isValidOptionalString('motherName', 0, 100) &&
+             isValidOptionalString('motherMobile', 0, 30) &&
+             isValidOptionalString('fatherName', 0, 100) &&
+             isValidOptionalString('fatherMobile', 0, 30) &&
+             isValidOptionalString('nationality', 0, 64) &&
+             isValidOptionalString('aadhaarNo', 0, 32) &&
+             isValidOptionalString('apaarId', 0, 64) &&
+             isValidOptionalString('allergies', 0, 500) &&
+             isValidOptionalString('vaccinationStatus', 0, 64) &&
+             isValidOptionalString('previousSchool', 0, 150) &&
+             isValidOptionalList('documentUrls', 10) &&
+             isValidOptionalString('session', 0, 32) &&
+             data.status in ['active', 'inactive', 'alumni'] &&
+             isValidDateOrTimestamp(data.enrolledAt);
+    }
+
+    function isValidAttendance(data, schoolId, attId) {
+      return hasRequiredFields(['id', 'schoolId', 'date', 'batchId', 'records']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'date', 'batchId', 'records']) &&
+             isValidString(data.id, 1, 128) && data.id == attId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.date, 4, 32) &&
+             isValidString(data.batchId, 1, 128) &&
+             data.records is map && data.records.size() <= 200;
+    }
+
+    function isValidDailyLog(data, schoolId, logId) {
+      return hasRequiredFields(['id', 'schoolId', 'studentId', 'studentName', 'batchId', 'date', 'meals', 'napTime', 'mood', 'activities', 'notes', 'photoUrls', 'createdBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'studentId', 'studentName', 'batchId', 'parentUid', 'date', 'meals', 'napTime', 'mood', 'activities', 'notes', 'photoUrls', 'createdBy', 'createdAt']) &&
+             isValidString(data.id, 1, 128) && data.id == logId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.studentId, 1, 128) &&
+             isValidString(data.studentName, 1, 100) &&
+             isValidString(data.batchId, 1, 128) &&
+             isValidOptionalString('parentUid', 1, 128) &&
+             isValidString(data.date, 4, 32) &&
+             isValidString(data.meals, 0, 500) &&
+             isValidString(data.napTime, 0, 100) &&
+             data.mood in ['happy', 'calm', 'energetic', 'sleepy', 'fussy'] &&
+             isValidString(data.activities, 0, 1000) &&
+             isValidString(data.notes, 0, 2000) &&
+             isValidList(data.photoUrls, 10) &&
+             isValidString(data.createdBy, 1, 128) &&
+             isValidDateOrTimestamp(data.createdAt);
+    }
+
+    function isValidFeeLineItem(item) {
+      return item is map &&
+             item.keys().hasAll(['label', 'amount']) &&
+             item.keys().hasOnly(['label', 'amount']) &&
+             isValidString(item.label, 1, 120) &&
+             item.amount is number && item.amount >= 0 && item.amount <= 10000000;
+    }
+
+    function isValidOptionalFeeItems(data) {
+      return !('items' in data) ||
+             (data.items is list &&
+              data.items.size() <= 20 &&
+              (data.items.size() == 0 || isValidFeeLineItem(data.items[0])));
+    }
+
+    function isValidFeePlan(data, schoolId, planId) {
+      return hasRequiredFields(['id', 'schoolId', 'title', 'amount', 'frequency']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'title', 'amount', 'frequency', 'batchId', 'session', 'category', 'description', 'isDefault', 'profileType', 'items']) &&
+             isValidString(data.id, 1, 128) && data.id == planId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.title, 1, 120) &&
+             data.amount is number && data.amount >= 0 && data.amount <= 10000000 &&
+             data.frequency in ['monthly', 'quarterly', 'annual', 'one_time'] &&
+             isValidOptionalString('batchId', 1, 128) &&
+             isValidOptionalString('session', 0, 32) &&
+             isValidOptionalString('category', 0, 32) &&
+             isValidOptionalString('description', 0, 500) &&
+             (!('isDefault' in data) || data.isDefault is bool) &&
+             (!('profileType' in data) || data.profileType in ['new_admission', 're_admission']) &&
+             isValidOptionalFeeItems(data);
+    }
+
+    function isValidInvoice(data, schoolId, invoiceId) {
+      return hasRequiredFields(['id', 'schoolId', 'studentId', 'studentName', 'batchName', 'planTitle', 'amount', 'dueDate', 'status']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'studentId', 'studentName', 'batchName', 'planTitle', 'parentUid', 'amount', 'paidAmount', 'payments', 'items', 'dueDate', 'status', 'paidAt', 'paymentMode', 'receiptNo', 'paymentRef']) &&
+             isValidString(data.id, 1, 128) && data.id == invoiceId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.studentId, 1, 128) &&
+             isValidString(data.studentName, 1, 100) &&
+             isValidString(data.batchName, 1, 100) &&
+             isValidString(data.planTitle, 1, 120) &&
+             isValidOptionalString('parentUid', 1, 128) &&
+             data.amount is number && data.amount >= 0 && data.amount <= 10000000 &&
+             (!('paidAmount' in data) || (data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= 10000000)) &&
+             isValidOptionalList('payments', 50) &&
+             isValidOptionalFeeItems(data) &&
+             isValidString(data.dueDate, 4, 32) &&
+             data.status in ['pending', 'partial', 'paid', 'overdue'] &&
+             isValidOptionalDateOrTimestamp('paidAt') &&
+             (!('paymentMode' in data) || data.paymentMode in ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Razorpay']) &&
+             isValidOptionalString('receiptNo', 1, 64) &&
+             isValidOptionalString('paymentRef', 0, 128);
+    }
+
+    function isValidNotice(data, schoolId, noticeId) {
+      return hasRequiredFields(['id', 'schoolId', 'title', 'body', 'target', 'targetLabel', 'priority', 'createdAt', 'createdBy']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'title', 'body', 'target', 'targetLabel', 'priority', 'createdAt', 'createdBy']) &&
+             isValidString(data.id, 1, 128) && data.id == noticeId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.title, 1, 150) &&
+             isValidString(data.body, 1, 5000) &&
+             isValidString(data.target, 1, 128) &&
+             isValidString(data.targetLabel, 1, 120) &&
+             data.priority in ['normal', 'important'] &&
+             isValidDateOrTimestamp(data.createdAt) &&
+             isValidString(data.createdBy, 1, 128);
+    }
+
+    function isValidSkillLevel(val) {
+      return val in ['Emerging', 'Developing', 'Proficient'];
+    }
+
+    function isValidMilestone(data, schoolId, milestoneId) {
+      return hasRequiredFields(['id', 'schoolId', 'studentId', 'studentName', 'batchName', 'term', 'motorSkills', 'languageSkills', 'socialSkills', 'numeracySkills', 'teacherRemarks', 'updatedAt', 'updatedBy']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'studentId', 'studentName', 'batchName', 'term', 'motorSkills', 'languageSkills', 'socialSkills', 'numeracySkills', 'teacherRemarks', 'updatedAt', 'updatedBy', 'parentUid']) &&
+             isValidString(data.id, 1, 128) && data.id == milestoneId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.studentId, 1, 128) &&
+             isValidString(data.studentName, 1, 100) &&
+             isValidString(data.batchName, 1, 100) &&
+             data.term in ['Term 1', 'Term 2', 'Term 3'] &&
+             isValidSkillLevel(data.motorSkills) &&
+             isValidSkillLevel(data.languageSkills) &&
+             isValidSkillLevel(data.socialSkills) &&
+             isValidSkillLevel(data.numeracySkills) &&
+             isValidString(data.teacherRemarks, 0, 2000) &&
+             isValidDateOrTimestamp(data.updatedAt) &&
+             isValidString(data.updatedBy, 1, 128) &&
+             isValidOptionalString('parentUid', 1, 128);
+    }
+
+    function isValidLeaveRequest(data, schoolId, reqId) {
+      return hasRequiredFields(['id', 'schoolId', 'studentId', 'studentName', 'parentName', 'date', 'type', 'notes', 'status', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'studentId', 'studentName', 'parentName', 'date', 'fromDate', 'toDate', 'totalDays', 'type', 'notes', 'status', 'createdAt', 'parentUid']) &&
+             isValidString(data.id, 1, 128) && data.id == reqId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.studentId, 1, 128) &&
+             isValidString(data.studentName, 1, 100) &&
+             isValidString(data.parentName, 1, 100) &&
+             isValidString(data.date, 4, 32) &&
+             isValidOptionalString('fromDate', 4, 32) &&
+             isValidOptionalString('toDate', 4, 32) &&
+             (!('totalDays' in data) || (data.totalDays is number && data.totalDays >= 0 && data.totalDays <= 366)) &&
+             data.type in ['leave', 'medicine'] &&
+             isValidString(data.notes, 0, 1000) &&
+             data.status in ['pending', 'acknowledged'] &&
+             isValidDateOrTimestamp(data.createdAt) &&
+             isValidOptionalString('parentUid', 1, 128);
+    }
+
+    function isValidPickupPass(data, schoolId, passId) {
+      return hasRequiredFields(['id', 'schoolId', 'studentId', 'studentName', 'pin', 'authorizedPerson', 'validDate', 'used', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'studentId', 'studentName', 'pin', 'authorizedPerson', 'validDate', 'used', 'createdAt', 'parentUid']) &&
+             isValidString(data.id, 1, 128) && data.id == passId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.studentId, 1, 128) &&
+             isValidString(data.studentName, 1, 100) &&
+             isValidString(data.pin, 4, 8) &&
+             isValidString(data.authorizedPerson, 1, 100) &&
+             isValidString(data.validDate, 4, 32) &&
+             data.used is bool &&
+             isValidDateOrTimestamp(data.createdAt) &&
+             isValidOptionalString('parentUid', 1, 128);
+    }
+
+    function isValidMessage(data, schoolId, msgId) {
+      return hasRequiredFields(['id', 'schoolId', 'studentId', 'studentName', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'studentId', 'studentName', 'senderUid', 'senderName', 'senderRole', 'body', 'channelType', 'channelId', 'channelTitle', 'batchId', 'subject', 'createdAt', 'parentUid']) &&
+             isValidString(data.id, 1, 128) && data.id == msgId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.studentId, 1, 128) &&
+             isValidString(data.studentName, 1, 100) &&
+             isValidString(data.senderUid, 1, 128) &&
+             isValidString(data.senderName, 1, 100) &&
+             data.senderRole in ['super_admin', 'school_admin', 'teacher', 'accountant', 'receptionist', 'gatekeeper', 'parent'] &&
+             isValidString(data.body, 1, 2000) &&
+             (!('channelType' in data) || data.channelType in ['class_broadcast', 'subject_teacher', 'office_helpdesk']) &&
+             isValidOptionalString('channelId', 0, 128) &&
+             isValidOptionalString('channelTitle', 0, 150) &&
+             isValidOptionalString('batchId', 0, 128) &&
+             isValidOptionalString('subject', 0, 100) &&
+             isValidDateOrTimestamp(data.createdAt) &&
+             isValidOptionalString('parentUid', 1, 128);
+    }
+
+    function isValidEvent(data, schoolId, eventId) {
+      return hasRequiredFields(['id', 'schoolId', 'title', 'date', 'type', 'description']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'title', 'date', 'endDate', 'time', 'type', 'targetBatch', 'venueOrDressCode', 'subject', 'syllabus', 'description']) &&
+             isValidString(data.id, 1, 128) && data.id == eventId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.title, 1, 150) &&
+             isValidString(data.date, 4, 32) &&
+             isValidOptionalString('endDate', 0, 32) &&
+             isValidOptionalString('time', 0, 64) &&
+             data.type in ['celebration', 'holiday', 'ptm', 'activity', 'exam'] &&
+             isValidOptionalString('targetBatch', 0, 100) &&
+             isValidOptionalString('venueOrDressCode', 0, 200) &&
+             isValidOptionalString('subject', 0, 100) &&
+             isValidOptionalString('syllabus', 0, 1000) &&
+             isValidString(data.description, 0, 2000);
+    }
+
+    function isValidExpense(data, schoolId, expenseId) {
+      return hasRequiredFields(['id', 'schoolId', 'title', 'category', 'amount', 'date']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'title', 'category', 'amount', 'date', 'notes']) &&
+             isValidString(data.id, 1, 128) && data.id == expenseId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.title, 1, 150) &&
+             data.category in ['Rent', 'Salaries', 'Supplies', 'Utilities', 'Events', 'Other'] &&
+             data.amount is number && data.amount >= 0 && data.amount <= 10000000 &&
+             isValidString(data.date, 4, 32) &&
+             isValidOptionalString('notes', 0, 1000);
+    }
+
+    function isValidStaffAttendance(data, schoolId, attId) {
+      return hasRequiredFields(['id', 'schoolId', 'date', 'records']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'date', 'records']) &&
+             isValidString(data.id, 1, 128) && data.id == attId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.date, 4, 32) &&
+             data.records is map && data.records.size() <= 200;
+    }
+
+    function isValidStaffPayroll(data, schoolId, payId) {
+      return hasRequiredFields(['id', 'schoolId', 'uid', 'staffName', 'month', 'baseSalary', 'deductions', 'netSalary', 'status']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'uid', 'staffName', 'month', 'baseSalary', 'deductions', 'netSalary', 'status', 'paidAt']) &&
+             isValidString(data.id, 1, 128) && data.id == payId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.uid, 1, 128) &&
+             isValidString(data.staffName, 1, 100) &&
+             isValidString(data.month, 4, 16) &&
+             data.baseSalary is number && data.baseSalary >= 0 && data.baseSalary <= 10000000 &&
+             data.deductions is number && data.deductions >= 0 && data.deductions <= 10000000 &&
+             data.netSalary is number && data.netSalary >= 0 && data.netSalary <= 10000000 &&
+             data.status in ['pending', 'paid'] &&
+             isValidOptionalDateOrTimestamp('paidAt');
+    }
+
+    function isValidCertificate(data, schoolId, certId) {
+      return hasRequiredFields(['id', 'schoolId', 'studentId', 'studentName', 'admissionNo', 'batchName', 'parentName', 'dob', 'type', 'certificateNo', 'academicYear', 'issueDate', 'remarks', 'issuedBy']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'studentId', 'studentName', 'admissionNo', 'batchName', 'parentName', 'dob', 'type', 'certificateNo', 'academicYear', 'issueDate', 'remarks', 'issuedBy', 'parentUid']) &&
+             isValidString(data.id, 1, 128) && data.id == certId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.studentId, 1, 128) &&
+             isValidString(data.studentName, 1, 100) &&
+             isValidString(data.admissionNo, 0, 64) &&
+             isValidString(data.batchName, 1, 100) &&
+             isValidString(data.parentName, 1, 100) &&
+             isValidString(data.dob, 4, 32) &&
+             data.type in ['graduation', 'transfer', 'bonafide'] &&
+             isValidString(data.certificateNo, 1, 64) &&
+             isValidString(data.academicYear, 1, 32) &&
+             isValidDateOrTimestamp(data.issueDate) &&
+             isValidString(data.remarks, 0, 1000) &&
+             isValidString(data.issuedBy, 1, 128) &&
+             isValidOptionalString('parentUid', 1, 128);
+    }
+
+    function isValidAmount(val) {
+      return val is number && val >= 0 && val <= 10000000;
+    }
+
+    function isValidRoleDefinition(data, schoolId, roleId) {
+      return hasRequiredFields(['id', 'schoolId', 'name', 'permissions']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'name', 'description', 'isSystem', 'permissions']) &&
+             isValidString(data.id, 1, 128) && data.id == roleId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.name, 1, 80) &&
+             isValidOptionalString('description', 0, 500) &&
+             (!('isSystem' in data) || data.isSystem is bool) &&
+             data.permissions is map && data.permissions.size() <= 30;
+    }
+
+    function isValidStudentLedger(data, schoolId, ledgerId) {
+      return hasRequiredFields(['id', 'schoolId', 'studentId', 'studentName', 'batchName', 'session', 'monthKey', 'monthLabel', 'dueDate', 'admissionFee', 'transportFee', 'daycareFee', 'monthlyFee', 'otherFee', 'lateFee', 'discount', 'paidAmount', 'status']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'studentId', 'studentName', 'batchName', 'session', 'monthKey', 'monthLabel', 'dueDate', 'admissionFee', 'transportFee', 'daycareFee', 'monthlyFee', 'otherFee', 'extraItems', 'lateFee', 'discount', 'paidAmount', 'payments', 'status', 'receiptNo', 'paidAt', 'paymentMode']) &&
+             isValidString(data.id, 1, 128) && data.id == ledgerId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.studentId, 1, 128) &&
+             isValidString(data.studentName, 1, 100) &&
+             isValidString(data.batchName, 1, 100) &&
+             isValidString(data.session, 1, 32) &&
+             isValidString(data.monthKey, 4, 16) &&
+             isValidString(data.monthLabel, 3, 32) &&
+             isValidString(data.dueDate, 4, 32) &&
+             isValidAmount(data.admissionFee) &&
+             isValidAmount(data.transportFee) &&
+             isValidAmount(data.daycareFee) &&
+             isValidAmount(data.monthlyFee) &&
+             isValidAmount(data.otherFee) &&
+             isValidOptionalList('extraItems', 50) &&
+             isValidAmount(data.lateFee) &&
+             isValidAmount(data.discount) &&
+             isValidAmount(data.paidAmount) &&
+             isValidOptionalList('payments', 50) &&
+             data.status in ['pending', 'partial', 'paid', 'overdue'] &&
+             isValidOptionalString('receiptNo', 1, 64) &&
+             isValidOptionalDateOrTimestamp('paidAt') &&
+             (!('paymentMode' in data) || data.paymentMode in ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Razorpay']);
+    }
+
+    function isValidVisitorPass(data, schoolId, visitorId) {
+      return hasRequiredFields(['id', 'schoolId', 'phone', 'visitorName', 'visitorType', 'accompanyingCount', 'idProofType', 'meetTargetType', 'meetTargetName', 'purpose', 'gateName', 'vehicleType', 'date', 'checkInTime', 'status']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'phone', 'visitorName', 'visitorType', 'accompanyingCount', 'addressOrCompany', 'email', 'photoUrl', 'idProofType', 'idProofNumber', 'idDocUrl', 'meetTargetType', 'meetTargetId', 'meetTargetName', 'purpose', 'gateName', 'vehicleType', 'vehicleNumber', 'belongings', 'guardRemarks', 'date', 'checkInTime', 'checkOutTime', 'status']) &&
+             isValidString(data.id, 1, 128) && data.id == visitorId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.phone, 5, 30) &&
+             isValidString(data.visitorName, 1, 100) &&
+             data.visitorType in ['Parent / Guardian', 'Vendor', 'Guest', 'Maintenance', 'Official'] &&
+             data.accompanyingCount is number && data.accompanyingCount >= 0 && data.accompanyingCount <= 50 &&
+             isValidOptionalString('addressOrCompany', 0, 300) &&
+             isValidOptionalEmail('email') &&
+             isValidOptionalString('photoUrl', 0, 50000) &&
+             data.idProofType in ['Aadhaar Card', 'Driving License', 'PAN Card', 'Voter ID', 'Other'] &&
+             isValidOptionalString('idProofNumber', 0, 64) &&
+             isValidOptionalString('idDocUrl', 0, 50000) &&
+             data.meetTargetType in ['staff', 'student', 'office'] &&
+             isValidOptionalString('meetTargetId', 0, 128) &&
+             isValidString(data.meetTargetName, 1, 120) &&
+             isValidString(data.purpose, 1, 500) &&
+             isValidString(data.gateName, 1, 100) &&
+             data.vehicleType in ['No Vehicle (Walk-in)', 'Two-Wheeler', 'Car / Four-Wheeler', 'Commercial'] &&
+             isValidOptionalString('vehicleNumber', 0, 32) &&
+             isValidOptionalString('belongings', 0, 500) &&
+             isValidOptionalString('guardRemarks', 0, 1000) &&
+             isValidString(data.date, 4, 32) &&
+             isValidString(data.checkInTime, 1, 64) &&
+             isValidOptionalString('checkOutTime', 0, 64) &&
+             data.status in ['inside', 'checked_out'];
+    }
+
+    function isValidGalleryItem(data, schoolId, itemId) {
+      return hasRequiredFields(['id', 'schoolId', 'title', 'category', 'imageUrl', 'targetType', 'createdAt', 'createdBy']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'title', 'caption', 'category', 'imageUrl', 'targetType', 'batchId', 'batchName', 'studentId', 'studentName', 'createdAt', 'createdBy']) &&
+             isValidString(data.id, 1, 128) && data.id == itemId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.title, 1, 150) &&
+             isValidOptionalString('caption', 0, 1000) &&
+             data.category in ['activity', 'art', 'celebration', 'sports', 'classroom'] &&
+             isValidString(data.imageUrl, 1, 100000) &&
+             data.targetType in ['all', 'batch', 'student'] &&
+             isValidOptionalString('batchId', 0, 128) &&
+             isValidOptionalString('batchName', 0, 100) &&
+             isValidOptionalString('studentId', 0, 128) &&
+             isValidOptionalString('studentName', 0, 100) &&
+             isValidDateOrTimestamp(data.createdAt) &&
+             isValidString(data.createdBy, 1, 128);
+    }
+
+    function isValidInventoryItem(data, schoolId, itemId) {
+      return hasRequiredFields(['id', 'schoolId', 'name', 'category', 'unitPrice', 'stockQty', 'lowStockAt']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'name', 'category', 'unitPrice', 'stockQty', 'lowStockAt']) &&
+             isValidString(data.id, 1, 128) && data.id == itemId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.name, 1, 150) &&
+             data.category in ['Uniform', 'Accessories', 'Books & Kit', 'Other'] &&
+             isValidAmount(data.unitPrice) &&
+             data.stockQty is number && data.stockQty >= 0 && data.stockQty <= 1000000 &&
+             data.lowStockAt is number && data.lowStockAt >= 0 && data.lowStockAt <= 1000000;
+    }
+
+    function isValidInventoryIssue(data, schoolId, issueId) {
+      return hasRequiredFields(['id', 'schoolId', 'itemId', 'itemName', 'quantity', 'totalAmount', 'studentId', 'studentName', 'monthKey', 'addedToLedger', 'issuedAt', 'issuedBy']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'itemId', 'itemName', 'quantity', 'totalAmount', 'studentId', 'studentName', 'monthKey', 'addedToLedger', 'issuedAt', 'issuedBy']) &&
+             isValidString(data.id, 1, 128) && data.id == issueId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.itemId, 1, 128) &&
+             isValidString(data.itemName, 1, 150) &&
+             data.quantity is number && data.quantity > 0 && data.quantity <= 10000 &&
+             isValidAmount(data.totalAmount) &&
+             isValidString(data.studentId, 1, 128) &&
+             isValidString(data.studentName, 1, 100) &&
+             isValidString(data.monthKey, 4, 16) &&
+             data.addedToLedger is bool &&
+             isValidDateOrTimestamp(data.issuedAt) &&
+             isValidString(data.issuedBy, 1, 128);
+    }
+
+    function isValidNotification(data, schoolId, notifId) {
+      return hasRequiredFields(['id', 'schoolId', 'title', 'body', 'category', 'readBy', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'schoolId', 'title', 'body', 'category', 'targetRole', 'targetUid', 'studentId', 'readBy', 'createdAt']) &&
+             isValidString(data.id, 1, 128) && data.id == notifId &&
+             isValidString(data.schoolId, 1, 128) && data.schoolId == schoolId &&
+             isValidString(data.title, 1, 150) &&
+             isValidString(data.body, 1, 1000) &&
+             data.category in ['attendance', 'pickup', 'fee', 'diary', 'gallery', 'notice', 'chat', 'calendar', 'report'] &&
+             isValidOptionalString('targetRole', 1, 64) &&
+             isValidOptionalString('targetUid', 1, 128) &&
+             isValidOptionalString('studentId', 1, 128) &&
+             isValidList(data.readBy, 500) &&
+             isValidDateOrTimestamp(data.createdAt);
+    }
+
+    // ===============================================================
+    // Tenant Root: schools/{schoolId}
+    // ===============================================================
+
+    match /schools/{schoolId} {
+      allow read: if isSuperAdmin() ||
+                     isAnySchoolUser(schoolId) ||
+                     (resource != null && (
+                       resource.data.status == 'active' ||
+                       ('websiteConfig' in resource.data &&
+                        resource.data.websiteConfig is map &&
+                        'published' in resource.data.websiteConfig &&
+                        resource.data.websiteConfig.published == true)
+                     ));
+
+      allow create: if isSuperAdmin() &&
+                       isValidSchool(request.resource.data, schoolId);
+
+      allow update: if isValidSchool(request.resource.data, schoolId) &&
+                       areImmutableFieldsUnchanged(['id', 'createdAt']) && (
+                         isSuperAdmin() ||
+                         (hasRoleInSchool(schoolId, 'school_admin') &&
+                          areImmutableFieldsUnchanged(['plan', 'status', 'currency']))
+                       );
+
+      allow delete: if isSuperAdmin();
+
+      // -------------------------------------------------------------
+      // Users: schools/{schoolId}/users/{uid}
+      // -------------------------------------------------------------
+      match /users/{uid} {
+        allow read: if isSuperAdmin() ||
+                       hasRoleInSchool(schoolId, 'school_admin') ||
+                       isOwner(uid);
+
+        allow create: if schoolExists(schoolId) &&
+                         isValidUser(request.resource.data, schoolId, uid) && (
+                           isSuperAdmin() ||
+                           (hasRoleInSchool(schoolId, 'school_admin') &&
+                            request.resource.data.role != 'super_admin')
+                         );
+
+        allow update: if isValidUser(request.resource.data, schoolId, uid) &&
+                         areImmutableFieldsUnchanged(['uid', 'schoolId']) && (
+                           isSuperAdmin() ||
+                           (hasRoleInSchool(schoolId, 'school_admin') &&
+                            resource.data.role != 'super_admin' &&
+                            request.resource.data.role != 'super_admin') ||
+                           (isOwner(uid) &&
+                            areImmutableFieldsUnchanged(['role', 'assignedBatchIds', 'linkedStudentIds', 'baseSalary', 'customRoleId']))
+                         );
+
+        allow delete: if isSuperAdmin() ||
+                         (hasRoleInSchool(schoolId, 'school_admin') &&
+                          resource.data.role != 'super_admin');
+      }
+
+      // -------------------------------------------------------------
+      // Batches: schools/{schoolId}/batches/{batchId}
+      // -------------------------------------------------------------
+      match /batches/{batchId} {
+        allow read: if isSuperAdmin() ||
+                       isAnySchoolUser(schoolId);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin')) &&
+                         isValidBatch(request.resource.data, schoolId, batchId);
+
+        allow update: if (isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin')) &&
+                         isValidBatch(request.resource.data, schoolId, batchId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId']);
+
+        allow delete: if isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin');
+      }
+
+      // -------------------------------------------------------------
+      // Enquiries: schools/{schoolId}/enquiries/{enquiryId}
+      // -------------------------------------------------------------
+      match /enquiries/{enquiryId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId);
+
+        allow create: if schoolExists(schoolId) &&
+                         isValidEnquiry(request.resource.data, schoolId, enquiryId) && (
+                           isSuperAdmin() ||
+                           hasRoleInSchool(schoolId, 'school_admin') ||
+                           request.resource.data.stage == 'new'
+                         );
+
+        allow update: if (isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin')) &&
+                         isValidEnquiry(request.resource.data, schoolId, enquiryId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'createdAt']);
+
+        allow delete: if isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin');
+      }
+
+      // -------------------------------------------------------------
+      // Students: schools/{schoolId}/students/{studentId}
+      // -------------------------------------------------------------
+      match /students/{studentId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId) ||
+                       hasRoleInSchool(schoolId, 'gatekeeper') ||
+                       (hasRoleInSchool(schoolId, 'parent') && (
+                         ('parentUid' in resource.data && resource.data.parentUid == request.auth.uid) ||
+                         ('parentIds' in resource.data && resource.data.parentIds is list && request.auth.uid in resource.data.parentIds) ||
+                         studentId in userLinkedStudents(schoolId)
+                       ));
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin')) &&
+                         isValidStudent(request.resource.data, schoolId, studentId);
+
+        allow update: if (isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin')) &&
+                         isValidStudent(request.resource.data, schoolId, studentId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'enrolledAt']);
+
+        allow delete: if isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin');
+      }
+
+      // -------------------------------------------------------------
+      // Attendance: schools/{schoolId}/attendance/{attId}
+      // -------------------------------------------------------------
+      match /attendance/{attId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId) ||
+                       hasRoleInSchool(schoolId, 'parent');
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher'])) &&
+                         isValidAttendance(request.resource.data, schoolId, attId);
+
+        allow update: if (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher'])) &&
+                         isValidAttendance(request.resource.data, schoolId, attId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'date', 'batchId']);
+
+        allow delete: if isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher']);
+      }
+
+      // -------------------------------------------------------------
+      // Daily Logs: schools/{schoolId}/dailyLogs/{logId}
+      // -------------------------------------------------------------
+      match /dailyLogs/{logId} {
+        allow read: if isSuperAdmin() ||
+                       hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher']) ||
+                       isLinkedParent(schoolId, resource.data);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher'])) &&
+                         isValidDailyLog(request.resource.data, schoolId, logId);
+
+        allow update: if (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher'])) &&
+                         isValidDailyLog(request.resource.data, schoolId, logId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'studentId', 'createdBy', 'createdAt']);
+
+        allow delete: if isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher']);
+      }
+
+      // -------------------------------------------------------------
+      // Fee Plans: schools/{schoolId}/feePlans/{planId}
+      // -------------------------------------------------------------
+      match /feePlans/{planId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId) ||
+                       hasRoleInSchool(schoolId, 'parent');
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant'])) &&
+                         isValidFeePlan(request.resource.data, schoolId, planId);
+
+        allow update: if (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant'])) &&
+                         isValidFeePlan(request.resource.data, schoolId, planId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId']);
+
+        allow delete: if isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant']);
+      }
+
+      // -------------------------------------------------------------
+      // Invoices: schools/{schoolId}/invoices/{invoiceId}
+      // -------------------------------------------------------------
+      match /invoices/{invoiceId} {
+        allow read: if isSuperAdmin() ||
+                       hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant', 'receptionist']) ||
+                       isLinkedParent(schoolId, resource.data);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant', 'receptionist'])) &&
+                         isValidInvoice(request.resource.data, schoolId, invoiceId);
+
+        allow update: if isValidInvoice(request.resource.data, schoolId, invoiceId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'studentId']) && (
+                           isSuperAdmin() ||
+                           hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant', 'receptionist']) ||
+                           (isLinkedParent(schoolId, resource.data) &&
+                            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paidAt', 'paymentMode', 'receiptNo', 'paymentRef']) &&
+                            resource.data.status in ['pending', 'partial', 'overdue'] &&
+                            request.resource.data.status in ['paid', 'partial'] &&
+                            request.resource.data.paymentMode == 'Razorpay')
+                         );
+
+        allow delete: if isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin');
+      }
+
+      // -------------------------------------------------------------
+      // Notices: schools/{schoolId}/notices/{noticeId}
+      // -------------------------------------------------------------
+      match /notices/{noticeId} {
+        allow read: if isSuperAdmin() ||
+                       isAnySchoolUser(schoolId);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidNotice(request.resource.data, schoolId, noticeId);
+
+        allow update: if (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidNotice(request.resource.data, schoolId, noticeId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'createdAt', 'createdBy']);
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Milestones: schools/{schoolId}/milestones/{milestoneId}
+      // -------------------------------------------------------------
+      match /milestones/{milestoneId} {
+        allow read: if isSuperAdmin() ||
+                       hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher']) ||
+                       isLinkedParent(schoolId, resource.data);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher'])) &&
+                         isValidMilestone(request.resource.data, schoolId, milestoneId);
+
+        allow update: if (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher'])) &&
+                         isValidMilestone(request.resource.data, schoolId, milestoneId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'studentId']);
+
+        allow delete: if isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher']);
+      }
+
+      // -------------------------------------------------------------
+      // Leave Requests: schools/{schoolId}/leaveRequests/{reqId}
+      // -------------------------------------------------------------
+      match /leaveRequests/{reqId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId) ||
+                       isLinkedParent(schoolId, resource.data);
+
+        allow create: if schoolExists(schoolId) &&
+                         isValidLeaveRequest(request.resource.data, schoolId, reqId) && (
+                           isSuperAdmin() ||
+                           isStaff(schoolId) ||
+                           (isLinkedParent(schoolId, request.resource.data) &&
+                            (!('parentUid' in request.resource.data) || request.resource.data.parentUid == request.auth.uid) &&
+                            request.resource.data.status == 'pending')
+                         );
+
+        allow update: if (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidLeaveRequest(request.resource.data, schoolId, reqId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'studentId', 'createdAt']);
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Pickup Passes: schools/{schoolId}/pickupPasses/{passId}
+      // -------------------------------------------------------------
+      match /pickupPasses/{passId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId) ||
+                       hasRoleInSchool(schoolId, 'gatekeeper') ||
+                       isLinkedParent(schoolId, resource.data);
+
+        allow create: if schoolExists(schoolId) &&
+                         isValidPickupPass(request.resource.data, schoolId, passId) && (
+                           isSuperAdmin() ||
+                           isStaff(schoolId) ||
+                           (isLinkedParent(schoolId, request.resource.data) &&
+                            (!('parentUid' in request.resource.data) || request.resource.data.parentUid == request.auth.uid) &&
+                            request.resource.data.used == false)
+                         );
+
+        allow update: if isValidPickupPass(request.resource.data, schoolId, passId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'studentId', 'createdAt']) && (
+                           isSuperAdmin() ||
+                           isStaff(schoolId) ||
+                           (hasRoleInSchool(schoolId, 'gatekeeper') &&
+                            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used']) &&
+                            resource.data.used == false &&
+                            request.resource.data.used == true)
+                         );
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Messages: schools/{schoolId}/messages/{msgId}
+      // -------------------------------------------------------------
+      match /messages/{msgId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId) ||
+                       isLinkedParent(schoolId, resource.data);
+
+        allow create: if schoolExists(schoolId) &&
+                         isValidMessage(request.resource.data, schoolId, msgId) && (
+                           isSuperAdmin() ||
+                           isStaff(schoolId) ||
+                           (isLinkedParent(schoolId, request.resource.data) &&
+                            (!('parentUid' in request.resource.data) || request.resource.data.parentUid == request.auth.uid) &&
+                            request.resource.data.senderUid == request.auth.uid &&
+                            request.resource.data.senderRole == 'parent')
+                         );
+
+        allow update: if (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidMessage(request.resource.data, schoolId, msgId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'studentId', 'senderUid', 'senderRole', 'createdAt']);
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Events: schools/{schoolId}/events/{eventId}
+      // -------------------------------------------------------------
+      match /events/{eventId} {
+        allow read: if isSuperAdmin() ||
+                       isAnySchoolUser(schoolId);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidEvent(request.resource.data, schoolId, eventId);
+
+        allow update: if (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidEvent(request.resource.data, schoolId, eventId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId']);
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Expenses: schools/{schoolId}/expenses/{expenseId}
+      // -------------------------------------------------------------
+      match /expenses/{expenseId} {
+        allow read: if isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant']);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant'])) &&
+                         isValidExpense(request.resource.data, schoolId, expenseId);
+
+        allow update: if (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant'])) &&
+                         isValidExpense(request.resource.data, schoolId, expenseId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId']);
+
+        allow delete: if isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant']);
+      }
+
+      // -------------------------------------------------------------
+      // Staff Attendance: schools/{schoolId}/staffAttendance/{attId}
+      // -------------------------------------------------------------
+      match /staffAttendance/{attId} {
+        allow read: if isSuperAdmin() || isStaff(schoolId);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidStaffAttendance(request.resource.data, schoolId, attId);
+
+        allow update: if (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidStaffAttendance(request.resource.data, schoolId, attId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'date']);
+
+        allow delete: if isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin');
+      }
+
+      // -------------------------------------------------------------
+      // Staff Payroll: schools/{schoolId}/staffPayroll/{payId}
+      // -------------------------------------------------------------
+      match /staffPayroll/{payId} {
+        allow read: if isSuperAdmin() ||
+                       hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant']) ||
+                       (hasAnyRoleInSchool(schoolId, ['teacher', 'receptionist', 'gatekeeper']) && resource.data.uid == request.auth.uid);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant'])) &&
+                         isValidStaffPayroll(request.resource.data, schoolId, payId);
+
+        allow update: if (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant'])) &&
+                         isValidStaffPayroll(request.resource.data, schoolId, payId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'uid']);
+
+        allow delete: if isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'accountant']);
+      }
+
+      // -------------------------------------------------------------
+      // Certificates: schools/{schoolId}/certificates/{certId}
+      // -------------------------------------------------------------
+      match /certificates/{certId} {
+        allow read: if isSuperAdmin() ||
+                       hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher']) ||
+                       isLinkedParent(schoolId, resource.data);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher'])) &&
+                         isValidCertificate(request.resource.data, schoolId, certId);
+
+        allow update: if (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher'])) &&
+                         isValidCertificate(request.resource.data, schoolId, certId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'studentId', 'certificateNo']);
+
+        allow delete: if isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin');
+      }
+
+      // -------------------------------------------------------------
+      // Roles: schools/{schoolId}/roles/{roleId}
+      // -------------------------------------------------------------
+      match /roles/{roleId} {
+        allow read: if isSuperAdmin() || isAnySchoolUser(schoolId);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin')) &&
+                         isValidRoleDefinition(request.resource.data, schoolId, roleId);
+
+        allow update: if (isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin')) &&
+                         isValidRoleDefinition(request.resource.data, schoolId, roleId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId']);
+
+        allow delete: if isSuperAdmin() || hasRoleInSchool(schoolId, 'school_admin');
+      }
+
+      // -------------------------------------------------------------
+      // Student Ledger: schools/{schoolId}/studentLedger/{ledgerId}
+      // -------------------------------------------------------------
+      match /studentLedger/{ledgerId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId) ||
+                       (hasRoleInSchool(schoolId, 'parent') &&
+                        resource.data.studentId in userLinkedStudents(schoolId));
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidStudentLedger(request.resource.data, schoolId, ledgerId);
+
+        allow update: if (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidStudentLedger(request.resource.data, schoolId, ledgerId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'studentId']);
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Visitors: schools/{schoolId}/visitors/{visitorId}
+      // -------------------------------------------------------------
+      match /visitors/{visitorId} {
+        allow read: if isSuperAdmin() ||
+                       hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher', 'receptionist', 'gatekeeper']);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher', 'receptionist', 'gatekeeper'])) &&
+                         isValidVisitorPass(request.resource.data, schoolId, visitorId);
+
+        allow update: if (isSuperAdmin() || hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher', 'receptionist', 'gatekeeper'])) &&
+                         isValidVisitorPass(request.resource.data, schoolId, visitorId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId']);
+
+        allow delete: if isSuperAdmin() ||
+                         hasAnyRoleInSchool(schoolId, ['school_admin', 'teacher', 'receptionist', 'gatekeeper']);
+      }
+
+      // -------------------------------------------------------------
+      // Gallery: schools/{schoolId}/gallery/{itemId}
+      // -------------------------------------------------------------
+      match /gallery/{itemId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId) ||
+                       (hasRoleInSchool(schoolId, 'parent') && (
+                         resource.data.targetType == 'all' ||
+                         resource.data.targetType == 'batch' ||
+                         ('studentId' in resource.data && resource.data.studentId in userLinkedStudents(schoolId))
+                       ));
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidGalleryItem(request.resource.data, schoolId, itemId);
+
+        allow update: if (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidGalleryItem(request.resource.data, schoolId, itemId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'createdAt', 'createdBy']);
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Inventory: schools/{schoolId}/inventory/{itemId}
+      // -------------------------------------------------------------
+      match /inventory/{itemId} {
+        allow read: if isSuperAdmin() || isStaff(schoolId);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidInventoryItem(request.resource.data, schoolId, itemId);
+
+        allow update: if (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidInventoryItem(request.resource.data, schoolId, itemId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId']);
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Inventory Issues: schools/{schoolId}/inventoryIssues/{issueId}
+      // -------------------------------------------------------------
+      match /inventoryIssues/{issueId} {
+        allow read: if isSuperAdmin() || isStaff(schoolId);
+
+        allow create: if schoolExists(schoolId) &&
+                         (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidInventoryIssue(request.resource.data, schoolId, issueId);
+
+        allow update: if (isSuperAdmin() || isStaff(schoolId)) &&
+                         isValidInventoryIssue(request.resource.data, schoolId, issueId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'itemId', 'studentId', 'issuedAt', 'issuedBy']);
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Notifications: schools/{schoolId}/notifications/{notifId}
+      // -------------------------------------------------------------
+      match /notifications/{notifId} {
+        allow read: if isSuperAdmin() ||
+                       isStaff(schoolId) ||
+                       hasRoleInSchool(schoolId, 'parent');
+
+        allow create: if schoolExists(schoolId) &&
+                         isValidNotification(request.resource.data, schoolId, notifId) && (
+                           isSuperAdmin() ||
+                           isStaff(schoolId) ||
+                           (hasRoleInSchool(schoolId, 'parent') &&
+                            request.resource.data.category in ['pickup', 'attendance', 'chat'] &&
+                            (!('studentId' in request.resource.data) || request.resource.data.studentId in userLinkedStudents(schoolId)))
+                         );
+
+        allow update: if isValidNotification(request.resource.data, schoolId, notifId) &&
+                         areImmutableFieldsUnchanged(['id', 'schoolId', 'createdAt']) && (
+                           isSuperAdmin() ||
+                           isStaff(schoolId) ||
+                           (hasRoleInSchool(schoolId, 'parent') &&
+                            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']) &&
+                            request.resource.data.readBy.hasAll(resource.data.readBy) &&
+                            request.auth.uid in request.resource.data.readBy)
+                         );
+
+        allow delete: if isSuperAdmin() || isStaff(schoolId);
+      }
+    }
+
+    // ===============================================================
+    // Default Deny All Other Paths
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
