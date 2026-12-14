@@ -1155,11 +1155,11 @@ export function SaaSProvider({ children }: { children: React.ReactNode }) {
       };
 
       if (autoCreateParentAccount) {
+        const phoneDigits = student.parentPhone?.replace(/\D/g, '') || '';
         const rawLogin =
-          student.parentEmail?.trim() ||
-          (student.parentPhone?.replace(/\D/g, '').length === 10
-            ? `${student.parentPhone.replace(/\D/g, '')}@parent.srcpreschool.in`
-            : '');
+          phoneDigits.length === 10
+            ? `${phoneDigits}@parent.srcpreschool.in`
+            : student.parentEmail?.trim() || '';
         if (rawLogin) {
           const loginEmail = normalizeLoginIdentifier(rawLogin);
           const existingParent = (state.users || []).find(
