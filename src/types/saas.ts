@@ -233,7 +233,7 @@ export type FeeFrequency = 'monthly' | 'quarterly' | 'annual' | 'one_time';
 export interface FeeLineItem {
   label: string;
   amount: number;
-  billingType?: 'one_time' | 'monthly';
+  billingType?: 'one_time' | 'monthly' | 'quarterly';
 }
 
 export interface FeePlan {

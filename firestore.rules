@@ -764,9 +764,10 @@ service cloud.firestore {
     function isValidFeeLineItem(item) {
       return item is map &&
              item.keys().hasAll(['label', 'amount']) &&
-             item.keys().hasOnly(['label', 'amount']) &&
+             item.keys().hasOnly(['label', 'amount', 'billingType']) &&
              isValidString(item.label, 1, 120) &&
-             item.amount is number && item.amount >= 0 && item.amount <= 10000000;
+             item.amount is number && item.amount >= 0 && item.amount <= 10000000 &&
+             (!('billingType' in item) || item.billingType in ['one_time', 'monthly', 'quarterly']);
     }
 
     function isValidOptionalFeeItems(data) {

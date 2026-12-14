@@ -216,8 +216,9 @@ export function build12MonthLedgerForStudent(params: {
   const oneTimeTotal = items
     .filter((it) => it.billingType === 'one_time')
     .reduce((s, it) => s + Number(it.amount || 0), 0);
+  const quarterlyItems = items.filter((it) => it.billingType === 'quarterly');
   const monthlyTotal = items
-    .filter((it) => it.billingType !== 'one_time')
+    .filter((it) => it.billingType !== 'one_time' && it.billingType !== 'quarterly')
     .reduce((s, it) => s + Number(it.amount || 0), 0);
 
   let months = getAcademicYearMonths(session);
@@ -234,18 +235,29 @@ export function build12MonthLedgerForStudent(params: {
     const adm = idx === 0 ? oneTimeTotal : 0;
     const trp = student.transportOpted ? 1200 : 0;
     const dayc = student.daycareOpted ? 1500 : 0;
-    const extraItems =
-      idx === 0 && prevSessionDues > 0
-        ? [
-            {
-              id: `prev_${session}`,
-              label: 'Previous Session Dues Carried Forward',
-              category: 'other' as const,
-              amount: prevSessionDues,
-              addedAt: today,
-            },
-          ]
-        : [];
+    const extraItems: StudentLedgerMonth['extraItems'] = [];
+    if (idx === 0 && prevSessionDues > 0) {
+      extraItems.push({
+        id: `prev_${session}`,
+        label: 'Previous Session Dues Carried Forward',
+        category: 'other',
+        amount: prevSessionDues,
+        addedAt: today,
+      });
+    }
+    if (idx % 3 === 0 && quarterlyItems.length > 0) {
+      quarterlyItems.forEach((qi, qIdx) => {
+        if (Number(qi.amount || 0) > 0) {
+          extraItems.push({
+            id: `qtr_${m.monthKey}_${qIdx}`,
+            label: `${qi.label} (Quarterly)`,
+            category: 'other',
+            amount: Number(qi.amount || 0),
+            addedAt: today,
+          });
+        }
+      });
+    }
     const extrasSum = extraItems.reduce((s, e) => s + e.amount, 0);
     const monthTotal = adm + trp + dayc + monthlyTotal + extrasSum;
 

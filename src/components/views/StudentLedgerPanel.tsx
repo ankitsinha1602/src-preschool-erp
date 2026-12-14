@@ -526,7 +526,7 @@ export function StudentLedgerPanel() {
                             i === idx
                               ? {
                                   ...x,
-                                  billingType: e.target.value as 'one_time' | 'monthly',
+                                  billingType: e.target.value as 'one_time' | 'monthly' | 'quarterly',
                                 }
                               : x
                           )
@@ -536,6 +536,7 @@ export function StudentLedgerPanel() {
                     >
                       <option value="one_time">One-Time (Joining)</option>
                       <option value="monthly">Recurring (Monthly)</option>
+                      <option value="quarterly">Quarterly (Every 3 Months)</option>
                     </select>
                     <input
                       type="number"
@@ -659,7 +660,11 @@ export function StudentLedgerPanel() {
                         <span>
                           {it.label}{' '}
                           <span className="text-[10px] text-slate-400">
-                            ({it.billingType === 'one_time' ? 'One-Time' : 'Monthly'})
+                            ({it.billingType === 'one_time'
+                              ? 'One-Time'
+                              : it.billingType === 'quarterly'
+                              ? 'Quarterly'
+                              : 'Monthly'})
                           </span>
                         </span>
                         <span className="font-semibold text-slate-800">

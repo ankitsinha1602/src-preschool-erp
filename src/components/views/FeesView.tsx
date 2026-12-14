@@ -101,8 +101,9 @@ export function FeesView() {
   const [planTitle, setPlanTitle] = useState('');
   const [planFreq, setPlanFreq] = useState<FeeFrequency>('quarterly');
   const [planItems, setPlanItems] = useState<FeeLineItem[]>([
-    { label: 'Tuition Fee', amount: 10000 },
-    { label: 'Activity & Craft Kit', amount: 1500 },
+    { label: 'Admission Fee', amount: 2000, billingType: 'one_time' },
+    { label: 'Tuition Fee', amount: 2500, billingType: 'monthly' },
+    { label: 'Activity & Craft Kit', amount: 1500, billingType: 'quarterly' },
   ]);
 
   const [invStudentId, setInvStudentId] = useState(students[0]?.id || '');
@@ -773,7 +774,10 @@ export function FeesView() {
               <button
                 type="button"
                 onClick={() =>
-                  setPlanItems((prev) => [...prev, { label: '', amount: 0 }])
+                  setPlanItems((prev) => [
+                    ...prev,
+                    { label: '', amount: 0, billingType: 'monthly' },
+                  ])
                 }
                 className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 hover:underline"
               >
@@ -782,7 +786,7 @@ export function FeesView() {
               </button>
             </div>
             {planItems.map((item, idx) => (
-              <div key={idx} className="flex items-center gap-2">
+              <div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                 <input
                   required
                   placeholder="Fee Type (e.g. Tuition, Admission, Transport, Kit)"
@@ -794,8 +798,31 @@ export function FeesView() {
                       )
                     )
                   }
-                  className="flex-1 rounded-2xl border border-slate-200/90 px-3 py-2 text-xs"
+                  className="flex-1 min-w-[160px] rounded-2xl border border-slate-200/90 px-3 py-2 text-xs"
                 />
+                <select
+                  value={item.billingType || 'monthly'}
+                  onChange={(e) =>
+                    setPlanItems((prev) =>
+                      prev.map((it, i) =>
+                        i === idx
+                          ? {
+                              ...it,
+                              billingType: e.target.value as
+                                | 'one_time'
+                                | 'monthly'
+                                | 'quarterly',
+                            }
+                          : it
+                      )
+                    )
+                  }
+                  className="w-36 rounded-2xl border border-slate-200/90 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+                >
+                  <option value="one_time">One-Time</option>
+                  <option value="monthly">Monthly</option>
+                  <option value="quarterly">Quarterly</option>
+                </select>
                 <input
                   required
                   type="number"
