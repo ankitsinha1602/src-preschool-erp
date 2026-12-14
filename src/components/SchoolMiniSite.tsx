@@ -197,10 +197,9 @@ export function SchoolMiniSite({ school }: { school: School }) {
     }
   };
 
-  const whatsappDigits = (cfg.whatsapp || school.phone || '').replace(
-    /[^\d]/g,
-    ''
-  );
+  const whatsappDigits = (cfg.whatsapp || school.phone || '')
+    .split(',')[0]
+    .replace(/[^\d]/g, '');
 
   return (
     <div className="min-h-screen bg-white text-slate-900 flex flex-col">
@@ -279,12 +278,12 @@ export function SchoolMiniSite({ school }: { school: School }) {
                 WhatsApp
               </a>
             )}
-            <Link
+            <a
               href="/app"
               className={`rounded-full px-5 py-2.5 text-xs font-bold shadow-xs ${accent.btn}`}
             >
               Parent & Staff Login
-            </Link>
+            </a>
           </div>
         </div>
       </header>
@@ -562,6 +561,20 @@ export function SchoolMiniSite({ school }: { school: School }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {cfg.programs.map((prog, idx) => {
               const st = PROGRAM_STYLES[idx % PROGRAM_STYLES.length];
+              const lowerProg = prog.toLowerCase();
+              const ageBadge = lowerProg.includes('day')
+                ? '12m – 6 yrs'
+                : lowerProg.includes('std') || lowerProg.includes('primary')
+                ? '6 – 11 yrs'
+                : lowerProg.includes('senior') || lowerProg.includes('ukg') || lowerProg.includes('kg-2')
+                ? '5 – 6 yrs'
+                : lowerProg.includes('junior') || lowerProg.includes('lkg') || lowerProg.includes('kg-1')
+                ? '4 – 5 yrs'
+                : lowerProg.includes('nursery')
+                ? '3 – 4 yrs'
+                : lowerProg.includes('play') || lowerProg.includes('prep')
+                ? '2 – 3 yrs'
+                : st.age;
               return (
                 <div
                   key={prog}
@@ -577,7 +590,7 @@ export function SchoolMiniSite({ school }: { school: School }) {
                     <span
                       className={`rounded-full px-3 py-0.5 text-[11px] font-bold ${st.badge}`}
                     >
-                      {st.age}
+                      {ageBadge}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
@@ -691,9 +704,9 @@ export function SchoolMiniSite({ school }: { school: School }) {
               <a href="#admission-enquiry" className="hover:text-[#ff9b24]">
                 Admission Enquiry
               </a>
-              <Link href="/app" className="hover:text-[#ff9b24]">
+              <a href="/app" className="hover:text-[#ff9b24]">
                 Parent & Staff Portal
-              </Link>
+              </a>
             </div>
           </div>
 
@@ -720,9 +733,9 @@ export function SchoolMiniSite({ school }: { school: School }) {
           <span>© 2026 {school.name}. All rights reserved.</span>
           <span>
             Powered by{' '}
-            <Link href="/app" className="text-[#ff9b24] font-semibold hover:underline">
+            <a href="/app" className="text-[#ff9b24] font-semibold hover:underline">
               S.R.C.P. School Portal
-            </Link>
+            </a>
           </span>
         </div>
       </footer>

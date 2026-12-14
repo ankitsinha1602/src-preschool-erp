@@ -387,7 +387,6 @@ interface SaaSContextValue {
   ) => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
-  seedTestData: () => Promise<void>;
 }
 
 const SaaSContext = createContext<SaaSContextValue | null>(null);
@@ -1957,192 +1956,6 @@ export function SaaSProvider({ children }: { children: React.ReactNode }) {
     [mode, activeSchool.id]
   );
 
-  const seedTestData = useCallback(async () => {
-    const sid = activeSchool.id;
-    const today = new Date().toISOString().slice(0, 10);
-
-    const seedBatches: Batch[] = [
-      { id: 'batch_prep', schoolId: sid, name: 'Prep', ageGroup: '1.8 – 2.5 yrs', teacherName: 'Priya Kulkarni', capacity: 15 },
-      { id: 'batch_nursery', schoolId: sid, name: 'Nursery', ageGroup: '2.5 – 3.5 yrs', teacherName: 'Sneha Joshi', capacity: 20 },
-      { id: 'batch_lkg', schoolId: sid, name: 'LKG', ageGroup: '3.5 – 4.5 yrs', teacherName: 'Meera Patil', capacity: 22 },
-      { id: 'batch_ukg', schoolId: sid, name: 'UKG', ageGroup: '4.5 – 5.5 yrs', teacherName: 'Kavita Deshpande', capacity: 22 },
-      { id: 'batch_class1', schoolId: sid, name: 'Class 1', ageGroup: '5.5 – 6.5 yrs', teacherName: 'Ritu Verma', capacity: 25 },
-    ];
-
-    const seedStudents: Student[] = [
-      {
-        id: 'stu_prep_1', schoolId: sid, admissionNo: 'KN-001', feePlanId: 'plan_prep', name: 'Aarav Sharma', dob: '2024-05-14', gender: 'boy', bloodGroup: 'O+', batchId: 'batch_prep',
-        parentName: 'Rohan Sharma', parentPhone: '+91 98230 99881',
-        authorizedPickups: [{ name: 'Rohan Sharma', relation: 'Father', phone: '+91 98230 99881' }, { name: 'Neha Sharma', relation: 'Mother', phone: '+91 98230 99882' }],
-        medicalNotes: 'No allergies', status: 'active', enrolledAt: today,
-      },
-      {
-        id: 'stu_prep_2', schoolId: sid, admissionNo: 'KN-002', feePlanId: 'plan_prep', name: 'Diya Kulkarni', dob: '2024-07-03', gender: 'girl', bloodGroup: 'A+', batchId: 'batch_prep',
-        parentName: 'Sagar Kulkarni', parentPhone: '+91 98810 77665',
-        authorizedPickups: [{ name: 'Sagar Kulkarni', relation: 'Father', phone: '+91 98810 77665' }],
-        status: 'active', enrolledAt: today,
-      },
-      {
-        id: 'stu_nur_1', schoolId: sid, admissionNo: 'KN-003', feePlanId: 'plan_nursery', name: 'Ananya Verma', dob: '2023-04-20', gender: 'girl', bloodGroup: 'B+', batchId: 'batch_nursery',
-        parentName: 'Amit Verma', parentPhone: '+91 97650 12345',
-        authorizedPickups: [{ name: 'Amit Verma', relation: 'Father', phone: '+91 97650 12345' }, { name: 'Pooja Verma', relation: 'Mother', phone: '+91 97650 12346' }],
-        medicalNotes: 'Mild peanut allergy', status: 'active', enrolledAt: today,
-      },
-      {
-        id: 'stu_nur_2', schoolId: sid, admissionNo: 'KN-004', feePlanId: 'plan_nursery', name: 'Vivaan Joshi', dob: '2023-06-11', gender: 'boy', bloodGroup: 'AB+', batchId: 'batch_nursery',
-        parentName: 'Nikhil Joshi', parentPhone: '+91 98220 44112',
-        authorizedPickups: [{ name: 'Nikhil Joshi', relation: 'Father', phone: '+91 98220 44112' }],
-        status: 'active', enrolledAt: today,
-      },
-      {
-        id: 'stu_lkg_1', schoolId: sid, admissionNo: 'KN-005', feePlanId: 'plan_lkg', name: 'Kabir Nair', dob: '2022-05-11', gender: 'boy', bloodGroup: 'O+', batchId: 'batch_lkg',
-        parentName: 'Deepak Nair', parentPhone: '+91 99220 54321',
-        authorizedPickups: [{ name: 'Deepak Nair', relation: 'Father', phone: '+91 99220 54321' }],
-        status: 'active', enrolledAt: today,
-      },
-      {
-        id: 'stu_lkg_2', schoolId: sid, admissionNo: 'KN-006', feePlanId: 'plan_lkg', name: 'Sara Khan', dob: '2022-08-22', gender: 'girl', bloodGroup: 'A+', batchId: 'batch_lkg',
-        parentName: 'Imran Khan', parentPhone: '+91 98901 22334',
-        authorizedPickups: [{ name: 'Imran Khan', relation: 'Father', phone: '+91 98901 22334' }],
-        status: 'active', enrolledAt: today,
-      },
-      {
-        id: 'stu_ukg_1', schoolId: sid, admissionNo: 'KN-007', feePlanId: 'plan_ukg', name: 'Ishaan Patel', dob: '2021-04-18', gender: 'boy', bloodGroup: 'B+', batchId: 'batch_ukg',
-        parentName: 'Hitesh Patel', parentPhone: '+91 98225 66778',
-        authorizedPickups: [{ name: 'Hitesh Patel', relation: 'Father', phone: '+91 98225 66778' }],
-        status: 'active', enrolledAt: today,
-      },
-      {
-        id: 'stu_ukg_2', schoolId: sid, admissionNo: 'KN-008', feePlanId: 'plan_ukg', name: 'Meera Iyer', dob: '2021-09-09', gender: 'girl', bloodGroup: 'O-', batchId: 'batch_ukg',
-        parentName: 'Suresh Iyer', parentPhone: '+91 97660 88990',
-        authorizedPickups: [{ name: 'Suresh Iyer', relation: 'Father', phone: '+91 97660 88990' }],
-        status: 'active', enrolledAt: today,
-      },
-      {
-        id: 'stu_c1_1', schoolId: sid, admissionNo: 'KN-009', feePlanId: 'plan_class1', name: 'Arjun Deshmukh', dob: '2020-03-15', gender: 'boy', bloodGroup: 'B+', batchId: 'batch_class1',
-        parentName: 'Pravin Deshmukh', parentPhone: '+91 98231 55443',
-        authorizedPickups: [{ name: 'Pravin Deshmukh', relation: 'Father', phone: '+91 98231 55443' }],
-        status: 'active', enrolledAt: today,
-      },
-      {
-        id: 'stu_c1_2', schoolId: sid, admissionNo: 'KN-010', feePlanId: 'plan_class1', name: 'Kavya Rao', dob: '2020-07-28', gender: 'girl', bloodGroup: 'A+', batchId: 'batch_class1',
-        parentName: 'Ramesh Rao', parentPhone: '+91 98451 99001',
-        authorizedPickups: [{ name: 'Ramesh Rao', relation: 'Father', phone: '+91 98451 99001' }],
-        status: 'active', enrolledAt: today,
-      },
-    ];
-
-    const seedEnquiries: Enquiry[] = [
-      { id: 'enq_seed_1', schoolId: sid, childName: 'Vihaan Gupta', childAge: '2.2 yrs', parentName: 'Siddharth Gupta', phone: '+91 98900 11122', preferredBatch: 'Prep', source: 'Walk-in', stage: 'visited', followUpDate: today, notes: 'Liked outdoor play area.', createdAt: today },
-      { id: 'enq_seed_2', schoolId: sid, childName: 'Myra Patel', childAge: '3.0 yrs', parentName: 'Komal Patel', phone: '+91 98221 33445', preferredBatch: 'Nursery', source: 'Instagram', stage: 'new', followUpDate: today, notes: 'Requested quarterly fee structure.', createdAt: today },
-      { id: 'enq_seed_3', schoolId: sid, childName: 'Reyansh Rao', childAge: '4.0 yrs', parentName: 'Prakash Rao', phone: '+91 97640 55667', preferredBatch: 'LKG', source: 'Parent Referral', stage: 'follow_up', followUpDate: today, notes: 'Ready for admission form.', createdAt: today },
-      { id: 'enq_seed_4', schoolId: sid, childName: 'Advait Menon', childAge: '5.8 yrs', parentName: 'Rajesh Menon', phone: '+91 98112 77889', preferredBatch: 'Class 1', source: 'Google', stage: 'new', followUpDate: today, notes: 'Enquired about Class 1 syllabus & transport.', createdAt: today },
-    ];
-
-    const seedAttendance: DailyAttendance[] = [
-      {
-        id: `${today}_batch_prep`,
-        schoolId: sid,
-        date: today,
-        batchId: 'batch_prep',
-        records: {
-          stu_prep_1: { studentId: 'stu_prep_1', status: 'present', checkInTime: '09:10 AM' },
-          stu_prep_2: { studentId: 'stu_prep_2', status: 'present', checkInTime: '09:18 AM' },
-        },
-      },
-      {
-        id: `${today}_batch_nursery`,
-        schoolId: sid,
-        date: today,
-        batchId: 'batch_nursery',
-        records: {
-          stu_nur_1: { studentId: 'stu_nur_1', status: 'present', checkInTime: '09:05 AM' },
-          stu_nur_2: { studentId: 'stu_nur_2', status: 'late', checkInTime: '09:42 AM' },
-        },
-      },
-    ];
-
-    const seedLogs: DailyLog[] = [
-      { id: 'log_seed_1', schoolId: sid, studentId: 'stu_prep_1', studentName: 'Aarav Sharma', batchId: 'batch_prep', date: today, meals: 'Finished banana & poha bowl', napTime: '12:30 PM – 02:00 PM', mood: 'happy', activities: 'Finger painting & circle time rhymes', notes: 'Shared blocks with friends!', photoUrls: [], createdBy: currentUser.name, createdAt: today },
-      { id: 'log_seed_2', schoolId: sid, studentId: 'stu_nur_1', studentName: 'Ananya Verma', batchId: 'batch_nursery', date: today, meals: 'Ate 75% lunch box', napTime: '01:00 PM – 02:15 PM', mood: 'energetic', activities: 'Alphabet tracing & sand pit play', notes: 'Very active in story time.', photoUrls: [], createdBy: currentUser.name, createdAt: today },
-      { id: 'log_seed_3', schoolId: sid, studentId: 'stu_lkg_1', studentName: 'Kabir Nair', batchId: 'batch_lkg', date: today, meals: 'Finished full tiffin', napTime: 'No nap', mood: 'calm', activities: 'Phonics blending & number puzzles', notes: 'Completed worksheet neatly.', photoUrls: [], createdBy: currentUser.name, createdAt: today },
-      { id: 'log_seed_4', schoolId: sid, studentId: 'stu_ukg_1', studentName: 'Ishaan Patel', batchId: 'batch_ukg', date: today, meals: 'Finished lunch & fruit', napTime: 'No nap', mood: 'happy', activities: 'Sight words reading & addition games', notes: 'Helped organize classroom books.', photoUrls: [], createdBy: currentUser.name, createdAt: today },
-      { id: 'log_seed_5', schoolId: sid, studentId: 'stu_c1_1', studentName: 'Arjun Deshmukh', batchId: 'batch_class1', date: today, meals: 'Finished lunch', napTime: 'No nap', mood: 'energetic', activities: 'EVS plant project & mental math', notes: 'Great participation in quiz!', photoUrls: [], createdBy: currentUser.name, createdAt: today },
-    ];
-
-    const seedPlans: FeePlan[] = [
-      {
-        id: 'plan_prep', schoolId: sid, title: 'Prep Quarterly Package', amount: 11000, frequency: 'quarterly', batchId: 'batch_prep',
-        items: [{ label: 'Tuition Fee', amount: 9000 }, { label: 'Activity & Craft Kit', amount: 2000 }],
-      },
-      {
-        id: 'plan_nursery', schoolId: sid, title: 'Nursery Quarterly Package', amount: 12500, frequency: 'quarterly', batchId: 'batch_nursery',
-        items: [{ label: 'Tuition Fee', amount: 10500 }, { label: 'Activity & Craft Kit', amount: 2000 }],
-      },
-      {
-        id: 'plan_lkg', schoolId: sid, title: 'LKG Quarterly Package', amount: 14000, frequency: 'quarterly', batchId: 'batch_lkg',
-        items: [{ label: 'Tuition Fee', amount: 11500 }, { label: 'Books & Workbooks', amount: 1500 }, { label: 'Activity Fee', amount: 1000 }],
-      },
-      {
-        id: 'plan_ukg', schoolId: sid, title: 'UKG Quarterly Package', amount: 15000, frequency: 'quarterly', batchId: 'batch_ukg',
-        items: [{ label: 'Tuition Fee', amount: 12500 }, { label: 'Books & Workbooks', amount: 1500 }, { label: 'Activity Fee', amount: 1000 }],
-      },
-      {
-        id: 'plan_class1', schoolId: sid, title: 'Class 1 Quarterly Package', amount: 16500, frequency: 'quarterly', batchId: 'batch_class1',
-        items: [{ label: 'Tuition Fee', amount: 13500 }, { label: 'Books & Lab Kit', amount: 2000 }, { label: 'Computer & Sports', amount: 1000 }],
-      },
-      {
-        id: 'plan_prep_monthly', schoolId: sid, title: 'Prep Monthly Tuition', amount: 4000, frequency: 'monthly', batchId: 'batch_prep',
-        items: [{ label: 'Monthly Tuition', amount: 3500 }, { label: 'Activity Fee', amount: 500 }],
-      },
-    ];
-
-    const seedInvoices: Invoice[] = [
-      { id: 'inv_seed_1', schoolId: sid, studentId: 'stu_prep_1', studentName: 'Aarav Sharma', batchName: 'Prep', planTitle: 'Prep Monthly Tuition (December 2026)', items: [{ label: 'Monthly Tuition', amount: 3500 }, { label: 'Activity Fee', amount: 500 }], amount: 4000, paidAmount: 4000, dueDate: '2026-12-10', status: 'paid', paidAt: '2026-12-08', paymentMode: 'UPI', receiptNo: 'RCP-2026-1001' },
-      { id: 'inv_seed_1b', schoolId: sid, studentId: 'stu_prep_1', studentName: 'Aarav Sharma', batchName: 'Prep', planTitle: 'Prep Monthly Tuition (January 2027)', items: [{ label: 'Monthly Tuition', amount: 3500 }, { label: 'Activity Fee', amount: 500 }], amount: 4000, paidAmount: 2000, dueDate: '2027-01-10', status: 'partial', paidAt: today, paymentMode: 'Cash', receiptNo: 'RCP-2026-1009', payments: [{ amount: 2000, date: today, mode: 'Cash', receiptNo: 'RCP-2026-1009' }] },
-      { id: 'inv_seed_1c', schoolId: sid, studentId: 'stu_prep_1', studentName: 'Aarav Sharma', batchName: 'Prep', planTitle: 'Prep Monthly Tuition (February 2027)', items: [{ label: 'Monthly Tuition', amount: 3500 }, { label: 'Activity Fee', amount: 500 }], amount: 4000, paidAmount: 0, dueDate: '2027-02-10', status: 'pending' },
-      { id: 'inv_seed_2', schoolId: sid, studentId: 'stu_prep_2', studentName: 'Diya Kulkarni', batchName: 'Prep', planTitle: 'Prep Monthly Tuition (January 2027)', items: [{ label: 'Monthly Tuition', amount: 3500 }, { label: 'Activity Fee', amount: 500 }], amount: 4000, paidAmount: 0, dueDate: '2027-01-10', status: 'pending' },
-      { id: 'inv_seed_3', schoolId: sid, studentId: 'stu_nur_1', studentName: 'Ananya Verma', batchName: 'Nursery', planTitle: 'Nursery Quarterly Package (Q1)', items: seedPlans[1].items, amount: 12500, paidAmount: 0, dueDate: '2027-01-10', status: 'pending' },
-      { id: 'inv_seed_4', schoolId: sid, studentId: 'stu_nur_2', studentName: 'Vivaan Joshi', batchName: 'Nursery', planTitle: 'Nursery Quarterly Package (Q1)', items: seedPlans[1].items, amount: 12500, paidAmount: 12500, dueDate: '2026-10-10', status: 'paid', paidAt: '2026-10-09', paymentMode: 'UPI', receiptNo: 'RCP-2026-1003' },
-      { id: 'inv_seed_5', schoolId: sid, studentId: 'stu_lkg_1', studentName: 'Kabir Nair', batchName: 'LKG', planTitle: 'LKG Quarterly Package (Q1)', items: seedPlans[2].items, amount: 14000, paidAmount: 14000, dueDate: '2026-10-10', status: 'paid', paidAt: '2026-10-10', paymentMode: 'Card', receiptNo: 'RCP-2026-1002' },
-      { id: 'inv_seed_6', schoolId: sid, studentId: 'stu_lkg_2', studentName: 'Sara Khan', batchName: 'LKG', planTitle: 'LKG Quarterly Package (Q1)', items: seedPlans[2].items, amount: 14000, paidAmount: 5000, dueDate: today, status: 'partial', paidAt: today, paymentMode: 'UPI', receiptNo: 'RCP-2026-1010', payments: [{ amount: 5000, date: today, mode: 'UPI', receiptNo: 'RCP-2026-1010' }] },
-      { id: 'inv_seed_7', schoolId: sid, studentId: 'stu_ukg_1', studentName: 'Ishaan Patel', batchName: 'UKG', planTitle: 'UKG Quarterly Package (Q1)', items: seedPlans[3].items, amount: 15000, paidAmount: 0, dueDate: '2026-11-15', status: 'overdue' },
-      { id: 'inv_seed_8', schoolId: sid, studentId: 'stu_ukg_2', studentName: 'Meera Iyer', batchName: 'UKG', planTitle: 'UKG Quarterly Package (Q1)', items: seedPlans[3].items, amount: 15000, paidAmount: 15000, dueDate: '2026-10-10', status: 'paid', paidAt: '2026-10-07', paymentMode: 'Bank Transfer', receiptNo: 'RCP-2026-1004' },
-      { id: 'inv_seed_9', schoolId: sid, studentId: 'stu_c1_1', studentName: 'Arjun Deshmukh', batchName: 'Class 1', planTitle: 'Class 1 Quarterly Package (Q1)', items: seedPlans[4].items, amount: 16500, paidAmount: 0, dueDate: today, status: 'pending' },
-      { id: 'inv_seed_10', schoolId: sid, studentId: 'stu_c1_2', studentName: 'Kavya Rao', batchName: 'Class 1', planTitle: 'Class 1 Quarterly Package (Q1)', items: seedPlans[4].items, amount: 16500, paidAmount: 16500, dueDate: '2026-10-10', status: 'paid', paidAt: '2026-10-06', paymentMode: 'UPI', receiptNo: 'RCP-2026-1005' },
-    ];
-
-    const seedNotices: Notice[] = [
-      { id: 'not_seed_1', schoolId: sid, title: 'Winter Story & Pajama Day', body: 'Prep to Class 1 students may come in comfortable winter attire this Friday for our storytelling & craft morning.', target: 'all', targetLabel: 'All Batches', priority: 'important', createdAt: today, createdBy: currentUser.name },
-      { id: 'not_seed_2', schoolId: sid, title: 'Term 2 PTM Schedule', body: 'Parent-Teacher Meetings for Prep, Nursery, LKG, UKG, and Class 1 will be held this Saturday from 10 AM to 1 PM.', target: 'all', targetLabel: 'All Batches', priority: 'normal', createdAt: today, createdBy: currentUser.name },
-    ];
-
-    if (mode === 'firebase' && db) {
-      await Promise.all([
-        ...seedBatches.map((b) => setDoc(doc(db!, `schools/${sid}/batches`, b.id), b)),
-        ...seedStudents.map((s) => setDoc(doc(db!, `schools/${sid}/students`, s.id), s)),
-        ...seedEnquiries.map((e) => setDoc(doc(db!, `schools/${sid}/enquiries`, e.id), e)),
-        ...seedAttendance.map((a) => setDoc(doc(db!, `schools/${sid}/attendance`, a.id), a)),
-        ...seedLogs.map((l) => setDoc(doc(db!, `schools/${sid}/dailyLogs`, l.id), l)),
-        ...seedPlans.map((p) => setDoc(doc(db!, `schools/${sid}/feePlans`, p.id), p)),
-        ...seedInvoices.map((i) => setDoc(doc(db!, `schools/${sid}/invoices`, i.id), i)),
-        ...seedNotices.map((n) => setDoc(doc(db!, `schools/${sid}/notices`, n.id), n)),
-      ]);
-    } else {
-      setState((prev) => ({
-        ...prev,
-        batches: seedBatches,
-        students: seedStudents,
-        enquiries: seedEnquiries,
-        attendance: seedAttendance,
-        dailyLogs: seedLogs,
-        feePlans: seedPlans,
-        invoices: seedInvoices,
-        notices: seedNotices,
-      }));
-    }
-  }, [mode, activeSchool.id, currentUser.name]);
-
   const saveMilestone = useCallback(
     async (
       item: Omit<MilestoneAssessment, 'id' | 'schoolId' | 'updatedAt' | 'updatedBy'> & {
@@ -3100,7 +2913,6 @@ export function SaaSProvider({ children }: { children: React.ReactNode }) {
     pushNotification,
     markNotificationRead,
     markAllNotificationsRead,
-    seedTestData,
   };
 
   return <SaaSContext.Provider value={value}>{children}</SaaSContext.Provider>;

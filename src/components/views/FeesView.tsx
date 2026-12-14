@@ -46,6 +46,7 @@ export function FeesView() {
     students,
     feePlans,
     invoices,
+    studentLedger,
     expenses,
     addFeePlan,
     createInvoice,
@@ -148,17 +149,47 @@ export function FeesView() {
       )
     : invoices;
 
+  const visibleLedger = isParent
+    ? studentLedger.filter(
+        (l) =>
+          linkedIds.includes(l.studentId) ||
+          students.some(
+            (s) => s.id === l.studentId && s.parentUid === currentUser.uid
+          )
+      )
+    : studentLedger;
+
   const getPaidAmt = (inv: Invoice) =>
     inv.paidAmount ?? (inv.status === 'paid' ? inv.amount : 0);
 
-  const totalCollected = visibleInvoices.reduce(
+  const invoiceCollected = visibleInvoices.reduce(
     (sum, i) => sum + getPaidAmt(i),
     0
   );
-  const totalPending = visibleInvoices.reduce(
+  const ledgerCollected = visibleLedger.reduce(
+    (sum, l) => sum + Number(l.paidAmount || 0),
+    0
+  );
+  const totalCollected = invoiceCollected + ledgerCollected;
+
+  const invoicePending = visibleInvoices.reduce(
     (sum, i) => sum + Math.max(0, i.amount - getPaidAmt(i)),
     0
   );
+  const ledgerPending = visibleLedger.reduce((sum, l) => {
+    const extras = (l.extraItems || []).reduce((s, e) => s + Number(e.amount || 0), 0);
+    const gross =
+      Number(l.admissionFee || 0) +
+      Number(l.transportFee || 0) +
+      Number(l.daycareFee || 0) +
+      Number(l.monthlyFee || 0) +
+      Number(l.otherFee || 0) +
+      extras +
+      Number(l.lateFee || 0) -
+      Number(l.discount || 0);
+    return sum + Math.max(0, gross - Number(l.paidAmount || 0));
+  }, 0);
+  const totalPending = invoicePending + ledgerPending;
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
   const netCashFlow = totalCollected - totalExpenses;
 

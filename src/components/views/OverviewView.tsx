@@ -42,11 +42,9 @@ export function OverviewView({
     leaveRequests,
     pickupPasses,
     events,
-    seedTestData,
   } = useSaaS();
 
   const [today, setToday] = useState('2026-12-11');
-  const [seeding, setSeeding] = useState(false);
   const [filterBatchId, setFilterBatchId] = useState<string>('all');
   const [filterPeriod, setFilterPeriod] = useState<'today' | 'month' | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -175,24 +173,6 @@ export function OverviewView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {(currentUser.role === 'school_admin' ||
-              currentUser.role === 'super_admin') && (
-              <button
-                disabled={seeding}
-                onClick={async () => {
-                  setSeeding(true);
-                  try {
-                    await seedTestData();
-                  } finally {
-                    setSeeding(false);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#c25e1a] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#a94e12] disabled:opacity-60"
-              >
-                <Database className="h-3.5 w-3.5" />
-                {seeding ? 'Seeding...' : 'Seed Test Data (Prep–Class 1)'}
-              </button>
-            )}
             {!isParent && (
               <button
                 onClick={() => onNavigate('attendance')}
