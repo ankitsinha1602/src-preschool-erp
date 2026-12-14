@@ -20,7 +20,7 @@ import { Student } from '@/types/saas';
 import { AdmissionWizardModal } from './AdmissionWizardModal';
 import { SessionPromotionModal } from './SessionPromotionModal';
 import { MassImportModal } from './MassImportModal';
-import { FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { FileSpreadsheet, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 
 export function StudentsView() {
   const {
@@ -33,6 +33,8 @@ export function StudentsView() {
     invoices,
     milestones,
     addBatch,
+    updateBatch,
+    deleteBatch,
     addStudent,
   } = useSaaS();
   const isParent = currentUser.role === 'parent';
@@ -44,6 +46,11 @@ export function StudentsView() {
   const [showPromotionModal, setShowPromotionModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [wizardMsg, setWizardMsg] = useState('');
+  const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
+  const [editBatchName, setEditBatchName] = useState('');
+  const [editBatchTeacher, setEditBatchTeacher] = useState('');
+  const [editBatchAge, setEditBatchAge] = useState('');
+  const [editBatchCap, setEditBatchCap] = useState('30');
   const [ledgerStudent, setLedgerStudent] = useState<Student | null>(null);
 
   // Batch form
@@ -249,24 +256,70 @@ export function StudentsView() {
             );
             const active = selectedBatch === b.id;
             return (
-              <button
+              <div
                 key={b.id}
+                role="button"
+                tabIndex={0}
                 onClick={() =>
                   setSelectedBatch(active ? 'all' : b.id)
                 }
-                className={`text-left rounded-2xl border p-3.5 transition-colors ${
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedBatch(active ? 'all' : b.id);
+                  }
+                }}
+                className={`cursor-pointer text-left rounded-2xl border p-3.5 transition-colors ${
                   active
                     ? 'bg-amber-50 border-amber-400'
                     : 'bg-white border-slate-200 hover:border-amber-300'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-slate-900">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-sm font-bold text-slate-900 truncate">
                     {b.name}
                   </span>
-                  <span className="text-[11px] font-semibold text-amber-700">
-                    {count}/{b.capacity}
-                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className="text-[11px] font-semibold text-amber-700 mr-1">
+                      {count}/{b.capacity}
+                    </span>
+                    <button
+                      type="button"
+                      title="Edit class name & details"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingBatchId(b.id);
+                        setEditBatchName(b.name);
+                        setEditBatchTeacher(b.teacherName);
+                        setEditBatchAge(b.ageGroup);
+                        setEditBatchCap(String(b.capacity));
+                      }}
+                      className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    {count === 0 && (
+                      <button
+                        type="button"
+                        title="Delete empty class"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          try {
+                            await deleteBatch(b.id);
+                            if (selectedBatch === b.id) setSelectedBatch('all');
+                            setWizardMsg(`Deleted empty class "${b.name}".`);
+                          } catch (err) {
+                            setWizardMsg(
+                              err instanceof Error ? err.message : 'Could not delete class.'
+                            );
+                          }
+                        }}
+                        className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   {b.ageGroup} • {b.teacherName}
@@ -283,10 +336,85 @@ export function StudentsView() {
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
+      )}
+
+      {editingBatchId && !isParent && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!editBatchName.trim()) return;
+            await updateBatch(editingBatchId, {
+              name: editBatchName.trim(),
+              teacherName: editBatchTeacher.trim() || 'Class Teacher',
+              ageGroup: editBatchAge.trim() || '2–6 yrs',
+              capacity: Math.max(1, Number(editBatchCap) || 30),
+            });
+            setWizardMsg(`Updated class "${editBatchName.trim()}".`);
+            setEditingBatchId(null);
+          }}
+          className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+        >
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              Class Name *
+            </label>
+            <input
+              required
+              value={editBatchName}
+              onChange={(e) => setEditBatchName(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              Class Teacher
+            </label>
+            <input
+              value={editBatchTeacher}
+              onChange={(e) => setEditBatchTeacher(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              Age / Capacity
+            </label>
+            <div className="flex gap-1.5">
+              <input
+                value={editBatchAge}
+                onChange={(e) => setEditBatchAge(e.target.value)}
+                placeholder="3–4 yrs"
+                className="w-24 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+              />
+              <input
+                type="number"
+                min={1}
+                value={editBatchCap}
+                onChange={(e) => setEditBatchCap(e.target.value)}
+                className="w-16 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+              />
+            </div>
+          </div>
+          <div className="flex items-center gap-2 justify-end">
+            <button
+              type="button"
+              onClick={() => setEditingBatchId(null)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#ff9b24] px-4 py-2 text-xs font-bold text-white"
+            >
+              Save
+            </button>
+          </div>
+        </form>
       )}
 
       {showBatchForm && !isParent && (

@@ -242,6 +242,7 @@ interface SaaSContextValue {
   deleteRole: (roleId: string) => Promise<void>;
   addBatch: (batch: Omit<Batch, 'id' | 'schoolId'>) => Promise<void>;
   updateBatch: (batchId: string, updates: Partial<Batch>) => Promise<void>;
+  deleteBatch: (batchId: string) => Promise<void>;
   addEnquiry: (enquiry: Omit<Enquiry, 'id' | 'schoolId' | 'createdAt'>) => Promise<void>;
   updateEnquiryStage: (id: string, stage: EnquiryStage) => Promise<void>;
   convertEnquiryToStudent: (enquiry: Enquiry, batchId: string) => Promise<void>;
@@ -1065,6 +1066,23 @@ export function SaaSProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [mode, activeSchool.id]
+  );
+
+  const deleteBatch = useCallback(
+    async (batchId: string) => {
+      if (schoolStudents.some((s) => s.batchId === batchId)) {
+        throw new Error('Cannot delete a class that has enrolled students.');
+      }
+      if (mode === 'firebase' && db) {
+        await deleteDoc(doc(db, `schools/${activeSchool.id}/batches`, batchId));
+      } else {
+        setState((prev) => ({
+          ...prev,
+          batches: prev.batches.filter((b) => b.id !== batchId),
+        }));
+      }
+    },
+    [mode, activeSchool.id, schoolStudents]
   );
 
   const addEnquiry = useCallback(
@@ -2868,6 +2886,7 @@ export function SaaSProvider({ children }: { children: React.ReactNode }) {
     deleteRole,
     addBatch,
     updateBatch,
+    deleteBatch,
     addEnquiry,
     updateEnquiryStage,
     convertEnquiryToStudent,
