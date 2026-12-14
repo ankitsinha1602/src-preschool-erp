@@ -1,4 +1,4 @@
-name: Build KidzNest Android APK
+name: Build SRC Preschool Android APK
 
 on:
   workflow_dispatch:
@@ -13,13 +13,13 @@ jobs:
   build-android-apk:
     runs-on: ubuntu-latest
     env:
-      EXPO_PUBLIC_FIREBASE_API_KEY: AIzaSyCsSWeNKWKWziM86l-dqLIE0KqKazD65Y0
-      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: kidznest-saas-sws.firebaseapp.com
-      EXPO_PUBLIC_FIREBASE_PROJECT_ID: kidznest-saas-sws
-      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: kidznest-saas-sws.firebasestorage.app
-      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '767787454513'
-      EXPO_PUBLIC_FIREBASE_APP_ID: 1:767787454513:web:3eef496bc465ac3e6b4510
-      EXPO_PUBLIC_SCHOOL_ID: school_littlesprouts
+      EXPO_PUBLIC_FIREBASE_API_KEY: AIzaSyCQNVd6jNXMAV4v5KXn7Thr6xqnzqWsUpU
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: src-preschool-erp.firebaseapp.com
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: src-preschool-erp
+      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: src-preschool-erp.firebasestorage.app
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '104923697365'
+      EXPO_PUBLIC_FIREBASE_APP_ID: 1:104923697365:web:afa9c65ae15912af89925c
+      EXPO_PUBLIC_SCHOOL_ID: school_src_preschool
     defaults:
       run:
         working-directory: mobile
@@ -49,9 +49,9 @@ jobs:
         working-directory: mobile/android
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Upload KidzNest APK artifact
+      - name: Upload SRC Preschool APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: kidznest-android-apk
+          name: src-preschool-android-apk
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
