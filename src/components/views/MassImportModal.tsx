@@ -18,6 +18,7 @@ interface ParsedRow {
   gender: 'boy' | 'girl' | 'other';
   className: string;
   admissionDate: string;
+  feeProfileName: string;
   admissionFee: number;
   monthlyFee: number;
   paidTillDate: number;
@@ -69,14 +70,13 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
         Gender: 'boy',
         Class: 'Nursery',
         'Admission Date (YYYY-MM-DD)': '2026-07-01',
-        'Admission Fee': 3000,
-        'Monthly Fee': 2500,
+        'Fee Profile': feePlans[0]?.title || 'Nursery',
         'Fee Paid Till Date': 10500,
         'Father Name': 'Suresh Mehta',
         'Father Mobile': '9876501122',
         'Mother Name': 'Pooja Mehta',
         'Parent Email': 'suresh.mehta@example.com',
-        Address: 'MG Road, Pune',
+        Address: 'Keshri Nagar, Patna',
         Transport: 'No',
         Daycare: 'No',
       },
@@ -85,16 +85,15 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
         'Student Name': 'Diya Kulkarni',
         'DOB (YYYY-MM-DD)': '2021-11-22',
         Gender: 'girl',
-        Class: 'LKG',
+        Class: 'Junior KG (KG-1)',
         'Admission Date (YYYY-MM-DD)': '2026-04-05',
-        'Admission Fee': 3500,
-        'Monthly Fee': 3000,
+        'Fee Profile': feePlans[1]?.title || feePlans[0]?.title || 'Junior KG (KG-1)',
         'Fee Paid Till Date': 15500,
         'Father Name': 'Amol Kulkarni',
         'Father Mobile': '9822011223',
         'Mother Name': 'Sneha Kulkarni',
         'Parent Email': '',
-        Address: 'Kothrud, Pune',
+        Address: 'Boring Road, Patna',
         Transport: 'Yes',
         Daycare: 'No',
       },
@@ -102,6 +101,17 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Students');
+    if (feePlans.length > 0) {
+      const profilesSheet = XLSX.utils.json_to_sheet(
+        feePlans.map((p) => ({
+          'Fee Profile Name (Copy Exact)': p.title,
+          Session: p.session || activeSession,
+          Type: p.profileType === 're_admission' ? 'Re-Admission' : 'New Admission',
+          Amount: p.amount,
+        }))
+      );
+      XLSX.utils.book_append_sheet(wb, profilesSheet, 'Available Fee Profiles');
+    }
     XLSX.writeFile(wb, 'SRC_Preschool_Mass_Admission_Template.xlsx');
   };
 
@@ -135,6 +145,9 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
               r['Admission Date (YYYY-MM-DD)'] || r['Admission Date'],
               today
             ),
+            feeProfileName: String(
+              r['Fee Profile'] || r['Fee Plan'] || r['Class'] || 'Nursery'
+            ).trim(),
             admissionFee: Number(r['Admission Fee'] || 0),
             monthlyFee: Number(r['Monthly Fee'] || 2500),
             paidTillDate: Number(r['Fee Paid Till Date'] || 0),
@@ -169,13 +182,15 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
       const localBatches = [...batches];
       const localPlans = [...feePlans];
 
-      // 1. Ensure Class Batch & Class Fee Profile exist for every unique class in Excel
+      // 1. Ensure Class Batch & Fee Profile exist for every unique (class, feeProfile) in Excel
       const classPlanMap = new Map<string, { batchId: string; planId: string }>();
       for (const r of rows) {
-        const key = r.className.toLowerCase();
-        if (classPlanMap.has(key)) continue;
+        const classKey = r.className.toLowerCase();
+        const profileKey = r.feeProfileName.toLowerCase();
+        const mapKey = `${classKey}__${profileKey}`;
+        if (classPlanMap.has(mapKey)) continue;
 
-        let batch = localBatches.find((b) => b.name.toLowerCase() === key);
+        let batch = localBatches.find((b) => b.name.toLowerCase() === classKey);
         if (!batch) {
           await addBatch({
             name: r.className,
@@ -183,17 +198,20 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
             teacherName: 'Class Teacher',
             capacity: 25,
           });
-          batch = batches.find((b) => b.name.toLowerCase() === key) || batches[0];
+          batch = batches.find((b) => b.name.toLowerCase() === classKey) || batches[0];
         }
 
-        let plan = localPlans.find(
-          (p) =>
-            p.title.toLowerCase().includes(key) &&
-            p.profileType !== 're_admission'
-        );
+        let plan =
+          localPlans.find((p) => p.title.trim().toLowerCase() === profileKey) ||
+          localPlans.find(
+            (p) =>
+              p.title.toLowerCase().includes(profileKey) ||
+              (p.title.toLowerCase().includes(classKey) &&
+                p.profileType !== 're_admission')
+          );
         if (!plan) {
           plan = await addFeePlan({
-            title: `${r.className} (${activeSession})`,
+            title: r.feeProfileName || `${r.className} (${activeSession})`,
             amount: r.admissionFee + r.monthlyFee,
             frequency: 'monthly',
             session: activeSession,
@@ -221,7 +239,7 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
           localPlans.push(plan);
         }
 
-        classPlanMap.set(key, {
+        classPlanMap.set(mapKey, {
           batchId: batch?.id || batches[0]?.id || '',
           planId: plan.id,
         });
@@ -231,7 +249,9 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
         setProgress(`Importing ${i + 1} of ${rows.length}: ${r.name}...`);
-        const mapped = classPlanMap.get(r.className.toLowerCase());
+        const mapped = classPlanMap.get(
+          `${r.className.toLowerCase()}__${r.feeProfileName.toLowerCase()}`
+        );
         await addStudent({
           admissionNo: r.admissionNo || undefined,
           name: r.name,
@@ -333,13 +353,19 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
                     <th className="px-3 py-2.5">Student</th>
                     <th className="px-3 py-2.5">Class</th>
                     <th className="px-3 py-2.5">Adm. Date (Ledger Start)</th>
-                    <th className="px-3 py-2.5">Adm + Monthly Fee</th>
+                    <th className="px-3 py-2.5">Fee Profile</th>
                     <th className="px-3 py-2.5">Paid Till Date</th>
                     <th className="px-3 py-2.5">Parent Mobile</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {rows.map((r, i) => (
+                  {rows.map((r, i) => {
+                    const matchedPlan = feePlans.find(
+                      (p) =>
+                        p.title.trim().toLowerCase() ===
+                        r.feeProfileName.toLowerCase()
+                    );
+                    return (
                     <tr key={i}>
                       <td className="px-3 py-2 font-bold text-slate-900">
                         {r.name}{' '}
@@ -352,14 +378,26 @@ export function MassImportModal({ onClose, onSuccess }: MassImportModalProps) {
                       </td>
                       <td className="px-3 py-2">{r.admissionDate}</td>
                       <td className="px-3 py-2">
-                        {formatINR(r.admissionFee)} + {formatINR(r.monthlyFee)}/mo
+                        <span className="font-semibold text-slate-800">
+                          {r.feeProfileName}
+                        </span>{' '}
+                        {matchedPlan ? (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            Matched ✓
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                            New Profile
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2 font-bold text-emerald-700">
                         {formatINR(r.paidTillDate)}
                       </td>
                       <td className="px-3 py-2">{r.fatherMobile}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
